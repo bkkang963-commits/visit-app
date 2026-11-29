@@ -51,6 +51,11 @@
             box-sizing: border-box;
         }
         input:focus, select:focus { border-bottom: 1.5px solid var(--hw-orange); }
+        .date-input-wrap { position: relative; display: flex; align-items: center; }
+        .date-input-wrap input[type="text"] { padding-right: 36px; }
+        .date-picker-btn { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 16px; opacity: 0.7; cursor: pointer; }
+        input[type="date"].date-picker-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: none; border-bottom: none; padding: 0; margin: 0; background: transparent; }
+        .date-picker-native::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; }
         
         select {
             background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="%23767676" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>') no-repeat right center;
@@ -204,7 +209,10 @@
 
         <div class="form-group">
             <label>출입일</label>
-            <input type="date" id="s_date" max="2099-12-31">
+            <div class="date-input-wrap">
+                <input type="text" id="s_date" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="예: 20261130 (숫자 8자리 입력)">
+                <span class="date-picker-btn" title="달력에서 선택">📅<input type="date" class="date-picker-native" max="2099-12-31" tabindex="-1" aria-label="달력에서 출입일 선택"></span>
+            </div>
         </div>
 
         <div class="form-group">
@@ -292,7 +300,101 @@
             tg.ready();
         }
 
-        document.getElementById('s_date').value = new Date().toISOString().substring(0, 10);
+        function isValidYMD(y, m, d) {
+            if (y < 1900 || y > 2099 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+            const dt = new Date(y, m - 1, d);
+            return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+        }
+
+        function normalizeDateValue(val) {
+            const digits = String(val || '').replace(/\D/g, '');
+            let y, m, d;
+            if (digits.length === 8) {
+                y = parseInt(digits.slice(0, 4), 10);
+                m = parseInt(digits.slice(4, 6), 10);
+                d = parseInt(digits.slice(6, 8), 10);
+            } else if (digits.length === 6) {
+                y = 2000 + parseInt(digits.slice(0, 2), 10);
+                m = parseInt(digits.slice(2, 4), 10);
+                d = parseInt(digits.slice(4, 6), 10);
+            } else {
+                return '';
+            }
+            if (!isValidYMD(y, m, d)) return '';
+            return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+
+        function formatDateInput(el) {
+            const start = el.selectionStart ?? el.value.length;
+            const digitsBefore = el.value.slice(0, start).replace(/\D/g, '').length;
+            const digits = el.value.replace(/\D/g, '').slice(0, 8);
+            let formatted = digits;
+            if (digits.length > 6) {
+                formatted = `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+            } else if (digits.length > 4) {
+                formatted = `${digits.slice(0, 4)}-${digits.slice(4, 6)}`;
+            }
+            if (el.value !== formatted) {
+                el.value = formatted;
+                if (document.activeElement === el && el.setSelectionRange) {
+                    let pos = digitsBefore;
+                    if (digitsBefore > 6) pos += 2;
+                    else if (digitsBefore > 4) pos += 1;
+                    el.setSelectionRange(pos, pos);
+                }
+            }
+        }
+
+        function bindDateInput(textEl) {
+            if (!textEl || textEl.dataset.dateBound) return;
+            textEl.dataset.dateBound = '1';
+            const wrap = textEl.closest('.date-input-wrap');
+            const nativeEl = wrap ? wrap.querySelector('.date-picker-native') : null;
+
+            const syncToNative = () => {
+                if (!nativeEl) return;
+                const norm = normalizeDateValue(textEl.value);
+                if (norm) nativeEl.value = norm;
+            };
+
+            textEl.addEventListener('input', () => {
+                formatDateInput(textEl);
+                syncToNative();
+            });
+
+            textEl.addEventListener('blur', () => {
+                const norm = normalizeDateValue(textEl.value);
+                if (norm && textEl.value !== norm) {
+                    textEl.value = norm;
+                    textEl.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                syncToNative();
+            });
+
+            if (nativeEl) {
+                nativeEl.addEventListener('change', () => {
+                    if (nativeEl.value) {
+                        textEl.value = nativeEl.value;
+                        textEl.dispatchEvent(new Event('input', { bubbles: true }));
+                        textEl.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                });
+            }
+        }
+
+        function setDateInputValue(textEl, dateStr) {
+            if (!textEl) return;
+            textEl.value = dateStr || '';
+            const wrap = textEl.closest('.date-input-wrap');
+            const nativeEl = wrap ? wrap.querySelector('.date-picker-native') : null;
+            if (nativeEl) {
+                nativeEl.value = normalizeDateValue(dateStr) || '';
+            }
+        }
+
+        const sDateEl = document.getElementById('s_date');
+        bindDateInput(sDateEl);
+        setDateInputValue(sDateEl, _localDateOffset(0));
 
         const approverList = {
             "원동휘": "노정락", "김일동": "노정락", "김태수": "노정락", "송학선": "노정락",
@@ -547,7 +649,7 @@
             if (/모레/.test(raw) && (!parsed.s_date || parsed.s_date === todayStr)) parsed.s_date = _localDateOffset(2);
 
             if (parsed.company) document.getElementById('company').value = parsed.company;
-            if (parsed.s_date) document.getElementById('s_date').value = parsed.s_date;
+            if (parsed.s_date) setDateInputValue(document.getElementById('s_date'), parsed.s_date);
             if (parsed.person_type) document.getElementById('person_type').value = parsed.person_type;
             if (parsed.dest1) document.getElementById('dest1').value = parsed.dest1;
             if (parsed.dest2) document.getElementById('dest2').value = parsed.dest2;
@@ -588,7 +690,8 @@
         // 신청서 제출
         document.getElementById('submit_btn').addEventListener('click', () => {
             const defaultCompany = document.getElementById('company').value.trim();
-            const s_date = document.getElementById('s_date').value;
+            const sDateInput = document.getElementById('s_date');
+            const s_date = normalizeDateValue(sDateInput.value);
             const person_type = document.getElementById('person_type').value;
             const dest1 = document.getElementById('dest1').value;
             const dest2 = document.getElementById('dest2').value.trim();
@@ -597,7 +700,8 @@
             const approver = document.getElementById('approver').value.trim();
 
             if (!defaultCompany) { alert("소속 업체명을 입력해주세요."); return; }
-            if (!s_date) { alert("출입일을 선택해주세요."); return; }
+            if (!s_date) { alert("출입일을 숫자 8자리로 올바르게 입력해주세요. (예: 20261130)"); sDateInput.focus(); return; }
+            setDateInputValue(sDateInput, s_date);
             if (!person_type) { alert("인원구분을 선택해주세요."); return; }
             if (!dest1) { alert("행선지를 선택해주세요."); return; }
             if (!dest2) { alert("행선지상세를 입력해주세요."); return; }

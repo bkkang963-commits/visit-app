@@ -26,6 +26,11 @@
     .form-group label { display: block; font-weight: 600; margin-bottom: 4px; font-size: 12px; color: #4a5568; }
     input[type="text"], input[type="date"], select { width: 100%; height: 38px; border: 1px solid var(--border); border-radius: 8px; padding: 0 10px; font-size: 13px; background-color: #fff; color: var(--text); outline: none; }
     input:focus, select:focus { border-color: var(--primary); ring: 1px solid var(--primary); }
+    .date-input-wrap { position: relative; display: flex; align-items: center; }
+    .date-input-wrap input[type="text"] { padding-right: 34px; }
+    .date-picker-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; font-size: 14px; opacity: 0.7; cursor: pointer; }
+    input[type="date"].date-picker-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: none; padding: 0; margin: 0; background: transparent; }
+    .date-picker-native::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
     .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -117,7 +122,10 @@
             </div>
             <div class="form-group">
               <label>작업일자</label>
-              <input type="date" class="task-date" required>
+              <div class="date-input-wrap">
+                <input type="text" class="task-date" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="예: 20261130" required>
+                <span class="date-picker-btn" title="달력에서 선택">📅<input type="date" class="date-picker-native" max="2099-12-31" tabindex="-1" aria-label="달력에서 작업일자 선택"></span>
+              </div>
             </div>
           </div>
 
@@ -239,15 +247,116 @@
       `;
     }
 
+    function _localDateOffset(days = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function isValidYMD(y, m, d) {
+      if (y < 1900 || y > 2099 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+      const dt = new Date(y, m - 1, d);
+      return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+    }
+
+    function normalizeDateValue(val) {
+      const digits = String(val || '').replace(/\D/g, '');
+      let y, m, d;
+      if (digits.length === 8) {
+        y = parseInt(digits.slice(0, 4), 10);
+        m = parseInt(digits.slice(4, 6), 10);
+        d = parseInt(digits.slice(6, 8), 10);
+      } else if (digits.length === 6) {
+        y = 2000 + parseInt(digits.slice(0, 2), 10);
+        m = parseInt(digits.slice(2, 4), 10);
+        d = parseInt(digits.slice(4, 6), 10);
+      } else {
+        return '';
+      }
+      if (!isValidYMD(y, m, d)) return '';
+      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+
+    function formatDateInput(el) {
+      const start = el.selectionStart ?? el.value.length;
+      const digitsBefore = el.value.slice(0, start).replace(/\D/g, '').length;
+      const digits = el.value.replace(/\D/g, '').slice(0, 8);
+      let formatted = digits;
+      if (digits.length > 6) {
+        formatted = `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+      } else if (digits.length > 4) {
+        formatted = `${digits.slice(0, 4)}-${digits.slice(4, 6)}`;
+      }
+      if (el.value !== formatted) {
+        el.value = formatted;
+        if (document.activeElement === el && el.setSelectionRange) {
+          let pos = digitsBefore;
+          if (digitsBefore > 6) pos += 2;
+          else if (digitsBefore > 4) pos += 1;
+          el.setSelectionRange(pos, pos);
+        }
+      }
+    }
+
+    function bindDateInput(textEl) {
+      if (!textEl || textEl.dataset.dateBound) return;
+      textEl.dataset.dateBound = '1';
+      const wrap = textEl.closest('.date-input-wrap');
+      const nativeEl = wrap ? wrap.querySelector('.date-picker-native') : null;
+
+      const syncToNative = () => {
+        if (!nativeEl) return;
+        const norm = normalizeDateValue(textEl.value);
+        if (norm) nativeEl.value = norm;
+      };
+
+      textEl.addEventListener('input', () => {
+        formatDateInput(textEl);
+        syncToNative();
+      });
+
+      textEl.addEventListener('blur', () => {
+        const norm = normalizeDateValue(textEl.value);
+        if (norm && textEl.value !== norm) {
+          textEl.value = norm;
+          textEl.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        syncToNative();
+      });
+
+      if (nativeEl) {
+        nativeEl.addEventListener('change', () => {
+          if (nativeEl.value) {
+            textEl.value = nativeEl.value;
+            textEl.dispatchEvent(new Event('input', { bubbles: true }));
+            textEl.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        });
+      }
+    }
+
+    function setDateInputValue(textEl, dateStr) {
+      if (!textEl) return;
+      textEl.value = dateStr || '';
+      const wrap = textEl.closest('.date-input-wrap');
+      const nativeEl = wrap ? wrap.querySelector('.date-picker-native') : null;
+      if (nativeEl) {
+        nativeEl.value = normalizeDateValue(dateStr) || '';
+      }
+    }
+
     function addTask() {
       const taskList = document.getElementById('taskList');
       const div = document.createElement('div');
       div.innerHTML = createTaskHtml(taskIndex);
       taskList.appendChild(div.firstElementChild);
       
-      const today = new Date().toISOString().split('T')[0];
+      const today = _localDateOffset(0);
       const newCard = document.getElementById(`taskCard_${taskIndex}`);
-      newCard.querySelector('.task-date').value = today;
+      const dateEl = newCard.querySelector('.task-date');
+      bindDateInput(dateEl);
+      setDateInputValue(dateEl, today);
       taskIndex++;
     }
 
@@ -268,9 +377,17 @@
       const taskCards = document.querySelectorAll('.task-card');
       const tasks = [];
 
-      taskCards.forEach((card, index) => {
+      for (let index = 0; index < taskCards.length; index++) {
+        const card = taskCards[index];
         const order = card.querySelector('.task-order').value.trim();
-        const date = card.querySelector('.task-date').value;
+        const dateEl = card.querySelector('.task-date');
+        const date = normalizeDateValue(dateEl.value);
+        if (!date) {
+          alert(`작업 #${index + 1}의 작업일자를 숫자 8자리로 올바르게 입력해주세요. (예: 20261130)`);
+          dateEl.focus();
+          return;
+        }
+        setDateInputValue(dateEl, date);
         const type = card.querySelector('.task-type').value;
         const loto = card.querySelector('.task-loto').value;
         const place = card.querySelector('.task-place').value.trim();
@@ -313,7 +430,7 @@
           chemicals: chemicals,
           etc: etc
         });
-      });
+      }
 
       const payload = {
         type: '허가서출력',

@@ -20,6 +20,11 @@
         
         input, select, textarea { width: 100%; border: none; font-size: 16px; outline: none; padding: 8px 0; border-bottom: 1.5px solid #E0E0E0; background: transparent; box-sizing: border-box; }
         input:focus, select:focus, textarea:focus { border-bottom: 1.5px solid var(--hw-orange); }
+        .date-input-wrap { position: relative; display: flex; align-items: center; }
+        .date-input-wrap input[type="text"] { padding-right: 36px; }
+        .date-picker-btn { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 16px; opacity: 0.7; cursor: pointer; }
+        input[type="date"].date-picker-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: none; border-bottom: none; padding: 0; margin: 0; background: transparent; }
+        .date-picker-native::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; }
         textarea { resize: none; font-family: inherit; }
 
         /* 위험작업 선택용 체크박스 스타일 */
@@ -46,7 +51,10 @@
 
         <div class="form-group">
             <label>작업일시 (Date)</label>
-            <input type="date" id="permit_date">
+            <div class="date-input-wrap">
+                <input type="text" id="permit_date" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="예: 20261130 (숫자 8자리 입력)" oninput="var d=this.value.replace(/\D/g,'').slice(0,8);this.value=d.length>6?d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8):d.length>4?d.slice(0,4)+'-'+d.slice(4,6):d;">
+                <span class="date-picker-btn" title="달력에서 선택">📅<input type="date" class="date-picker-native" max="2099-12-31" tabindex="-1" aria-label="달력에서 작업일시 선택" onchange="if(this.value)document.getElementById('permit_date').value=this.value;"></span>
+            </div>
         </div>
 
         <div class="form-group">

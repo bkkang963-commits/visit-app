@@ -20,6 +20,11 @@
 
         input, select { width: 100%; border: none; font-size: 16px; outline: none; padding: 8px 0; border-bottom: 1.5px solid #E0E0E0; background: transparent; box-sizing: border-box; }
         input:focus, select:focus { border-bottom: 1.5px solid var(--hw-orange); }
+        .date-input-wrap { position: relative; display: flex; align-items: center; }
+        .date-input-wrap input[type="text"] { padding-right: 36px; }
+        .date-picker-btn { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 16px; opacity: 0.7; cursor: pointer; }
+        input[type="date"].date-picker-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: none; border-bottom: none; padding: 0; margin: 0; background: transparent; }
+        .date-picker-native::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; }
 
         /* 설비 매칭 상태 표시 */
         input.eq-ok { border-bottom-color: var(--ok); }
@@ -92,11 +97,17 @@
             <label>작업 기간 설정</label>
             <div class="date-item">
                 <span class="date-label">▶ 작업 시작일 (계획일1)</span>
-                <input type="date" id="s_date" max="2099-12-31">
+                <div class="date-input-wrap">
+                    <input type="text" id="s_date" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="예: 20261130 (숫자 8자리 입력)">
+                    <span class="date-picker-btn" title="달력에서 선택">📅<input type="date" class="date-picker-native" max="2099-12-31" tabindex="-1" aria-label="달력에서 작업 시작일 선택"></span>
+                </div>
             </div>
             <div class="date-item" style="margin-top: 15px;">
                 <span class="date-label">▶ 작업 종료일 (계획일2)</span>
-                <input type="date" id="e_date" max="2099-12-31">
+                <div class="date-input-wrap">
+                    <input type="text" id="e_date" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="예: 20261130 (숫자 8자리 입력)">
+                    <span class="date-picker-btn" title="달력에서 선택">📅<input type="date" class="date-picker-native" max="2099-12-31" tabindex="-1" aria-label="달력에서 작업 종료일 선택"></span>
+                </div>
             </div>
         </div>
 
@@ -255,6 +266,101 @@
         eqInput.addEventListener('input', checkEquipment);
         loadEquipment();
 
+        function isValidYMD(y, m, d) {
+            if (y < 1900 || y > 2099 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+            const dt = new Date(y, m - 1, d);
+            return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+        }
+
+        function normalizeDateValue(val) {
+            const digits = String(val || '').replace(/\D/g, '');
+            let y, m, d;
+            if (digits.length === 8) {
+                y = parseInt(digits.slice(0, 4), 10);
+                m = parseInt(digits.slice(4, 6), 10);
+                d = parseInt(digits.slice(6, 8), 10);
+            } else if (digits.length === 6) {
+                y = 2000 + parseInt(digits.slice(0, 2), 10);
+                m = parseInt(digits.slice(2, 4), 10);
+                d = parseInt(digits.slice(4, 6), 10);
+            } else {
+                return '';
+            }
+            if (!isValidYMD(y, m, d)) return '';
+            return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+
+        function formatDateInput(el) {
+            const start = el.selectionStart ?? el.value.length;
+            const digitsBefore = el.value.slice(0, start).replace(/\D/g, '').length;
+            const digits = el.value.replace(/\D/g, '').slice(0, 8);
+            let formatted = digits;
+            if (digits.length > 6) {
+                formatted = `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+            } else if (digits.length > 4) {
+                formatted = `${digits.slice(0, 4)}-${digits.slice(4, 6)}`;
+            }
+            if (el.value !== formatted) {
+                el.value = formatted;
+                if (document.activeElement === el && el.setSelectionRange) {
+                    let pos = digitsBefore;
+                    if (digitsBefore > 6) pos += 2;
+                    else if (digitsBefore > 4) pos += 1;
+                    el.setSelectionRange(pos, pos);
+                }
+            }
+        }
+
+        function bindDateInput(textEl) {
+            if (!textEl || textEl.dataset.dateBound) return;
+            textEl.dataset.dateBound = '1';
+            const wrap = textEl.closest('.date-input-wrap');
+            const nativeEl = wrap ? wrap.querySelector('.date-picker-native') : null;
+
+            const syncToNative = () => {
+                if (!nativeEl) return;
+                const norm = normalizeDateValue(textEl.value);
+                if (norm) nativeEl.value = norm;
+            };
+
+            textEl.addEventListener('input', () => {
+                formatDateInput(textEl);
+                syncToNative();
+            });
+
+            textEl.addEventListener('blur', () => {
+                const norm = normalizeDateValue(textEl.value);
+                if (norm && textEl.value !== norm) {
+                    textEl.value = norm;
+                    textEl.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                syncToNative();
+            });
+
+            if (nativeEl) {
+                nativeEl.addEventListener('change', () => {
+                    if (nativeEl.value) {
+                        textEl.value = nativeEl.value;
+                        textEl.dispatchEvent(new Event('input', { bubbles: true }));
+                        textEl.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                });
+            }
+        }
+
+        function setDateInputValue(textEl, dateStr) {
+            if (!textEl) return;
+            textEl.value = dateStr || '';
+            const wrap = textEl.closest('.date-input-wrap');
+            const nativeEl = wrap ? wrap.querySelector('.date-picker-native') : null;
+            if (nativeEl) {
+                nativeEl.value = normalizeDateValue(dateStr) || '';
+            }
+        }
+
+        bindDateInput(document.getElementById('s_date'));
+        bindDateInput(document.getElementById('e_date'));
+
         function toggleSubOrder() {
             const main = document.getElementById('order_main').value;
             const subGroup = document.getElementById('sub_order_group');
@@ -296,14 +402,33 @@
                 document.getElementById('worker5').value.trim()
             ].filter(w => w !== "");
 
+            const sDateInput = document.getElementById('s_date');
+            const eDateInput = document.getElementById('e_date');
+            const sDateNorm = normalizeDateValue(sDateInput.value);
+            const eDateRaw = eDateInput.value.trim();
+            const eDateNorm = eDateRaw ? normalizeDateValue(eDateRaw) : '';
+
+            if (sDateInput.value.trim() && !sDateNorm) {
+                alert("작업 시작일을 숫자 8자리로 올바르게 입력해주세요. (예: 20261130)");
+                sDateInput.focus();
+                return;
+            }
+            if (eDateRaw && !eDateNorm) {
+                alert("작업 종료일을 숫자 8자리로 올바르게 입력해주세요. (예: 20261130)");
+                eDateInput.focus();
+                return;
+            }
+            if (sDateNorm) setDateInputValue(sDateInput, sDateNorm);
+            if (eDateNorm) setDateInputValue(eDateInput, eDateNorm);
+
             const data = {
                 type: "정비오더",
                 order_desc: document.getElementById('order_desc').value,
                 order_type: finalOrderType,
                 activity_type: document.getElementById('activity_type').value,
                 equipment: matchedEquipment.code,
-                plan_date1: document.getElementById('s_date').value.replace(/-/g, ""),
-                plan_date2: document.getElementById('e_date').value.replace(/-/g, ""),
+                plan_date1: sDateNorm.replace(/-/g, ""),
+                plan_date2: eDateNorm.replace(/-/g, ""),
                 part: document.getElementById('part').value,
                 worker_count: workers.length,
                 work_time: document.getElementById('work_time').value,
