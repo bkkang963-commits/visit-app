@@ -184,12 +184,12 @@
             <div style="font-size: 14px; color: #555; margin-top: 5px; font-weight: 600;">공사 출입 신청 시스템</div>
         </div>
 
-        <!-- 0. 카톡/문자 복붙 자동 채우기 (100% 기기 내 처리 · 개인정보 외부 전송 없음) -->
+        <!-- 0. 카톡/문자 복붙 AI 자동 채우기 (전화번호·생년월일 가명화 후 AI 파싱 · 기기 내 원본 복원) -->
         <div class="paste-box">
-            <label style="color: var(--hw-orange); font-size: 14px; margin-bottom: 6px;">📋 단톡방/문자 복붙 → 자동 채우기</label>
-            <textarea id="raw_paste" placeholder="업체명, 공사명, 교육일/공사기간, 작업자 명단(이름/생년월일/연락처)을 그대로 복사해 붙여넣고 [자동 채우기]를 누르세요!"></textarea>
+            <label style="color: var(--hw-orange); font-size: 14px; margin-bottom: 6px;">🤖 단톡방/문자 복붙 → AI 자동 채우기 <span style="font-size:11px; color:#64748b; font-weight:600;">(전화번호·생년월일 가명화 보호)</span></label>
+            <textarea id="raw_paste" placeholder="업체명, 공사명, 교육일/공사기간, 작업자 명단(이름/생년월일/연락처)을 그대로 복사해 붙여넣고 [AI 자동 채우기]를 누르세요!"></textarea>
             <div class="paste-btns">
-                <button type="button" class="btn-autofill" id="btn_autofill" onclick="autoFillWorker()">✨ 자동 채우기</button>
+                <button type="button" class="btn-autofill" id="btn_autofill" onclick="autoFillWorker()">✨ AI 자동 채우기</button>
                 <button type="button" class="btn-clear-p" onclick="clearRawPaste()">지우기</button>
             </div>
             <div id="parse_msg" class="parse-msg"></div>
@@ -616,15 +616,212 @@
             return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
         }
 
-        function autoFillWorker() {
+        const PROXY_URL = 'https://maint-ai-proxy.maint-ai-proxy.workers.dev';
+
+        function _makeFakeBirth(seq) {
+            const d = new Date(1900, 0, 1 + (seq - 1));
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+        }
+
+        // 전화번호·생년월일(주민번호 포함)만 기기 내에서 가명화 (공사일/교육일 2025~2030년은 보존)
+        function maskPII(raw) {
+            const phoneMap = new Map();
+            const birthMap = new Map();
+            let phoneSeq = 0;
+            let birthSeq = 0;
+
+            // 1) 휴대폰 번호 마스킹 (010-1234-5678, 010.1234.5678, 01012345678 등)
+            let masked = raw.replace(/(?<!\d)(01[016789])[.\-\s]?(\d{3,4})[.\-\s]?(\d{4})(?!\d)/g, (_, _p, f, b) => {
+                phoneSeq++;
+                const fakeBack = String(phoneSeq).padStart(4, '0');
+                phoneMap.set(`0000${fakeBack}`, { f: f.padStart(4, '0').slice(-4), b });
+                return `010-0000-${fakeBack}`;
+            });
+
+            // 2) 주민번호 형태(YYMMDD-1234567 등) 마스킹 (뒷자리까지 완전 제거)
+            masked = masked.replace(/(?<!\d)(\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\s*-\s*([1-8])[\d*]{0,6}(?!\d)/g, (_, yy, mm, dd, gender) => {
+                const prefix = ['1', '2', '5', '6'].includes(gender) ? '19' : '20';
+                birthSeq++;
+                const fakeBirth = _makeFakeBirth(birthSeq);
+                birthMap.set(fakeBirth, `${prefix}${yy}${mm}${dd}`);
+                return fakeBirth;
+            });
+
+            // 3) 한글 연월일 형태 생년월일 (1930~2015년)
+            masked = masked.replace(/(?<!\d)(19[3-9]\d|200\d|201[0-5])\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/g, (m, yyyy, mm, dd) => {
+                const y = parseInt(yyyy, 10), mo = parseInt(mm, 10), da = parseInt(dd, 10);
+                if (!isValidYMD(y, mo, da)) return m;
+                birthSeq++;
+                const fakeBirth = _makeFakeBirth(birthSeq);
+                birthMap.set(fakeBirth, `${yyyy}${String(mo).padStart(2, '0')}${String(da).padStart(2, '0')}`);
+                return fakeBirth;
+            });
+
+            // 4) 8자리 생년월일 마스킹 (1930~2015년 -> 공사일/교육일은 보존)
+            masked = masked.replace(/(?<!\d)(19[3-9]\d|200\d|201[0-5])[.\-\/\s]?(0[1-9]|1[0-2])[.\-\/\s]?(0[1-9]|[12]\d|3[01])(?!\d)/g, (m, yyyy, mm, dd) => {
+                const y = parseInt(yyyy, 10), mo = parseInt(mm, 10), da = parseInt(dd, 10);
+                if (!isValidYMD(y, mo, da)) return m;
+                birthSeq++;
+                const fakeBirth = _makeFakeBirth(birthSeq);
+                birthMap.set(fakeBirth, `${yyyy}${mm}${dd}`);
+                return fakeBirth;
+            });
+
+            // 5) 6자리 생년월일 마스킹 (YY: 30~99, 00~15 -> 20~29년 공사일은 보존)
+            masked = masked.replace(/(?<!\d)(\d{2})([.\-\/]?)(0[1-9]|1[0-2])\2(0[1-9]|[12]\d|3[01])(?!\d)/g, (m, yy, _sep, mm, dd) => {
+                const yNum = parseInt(yy, 10);
+                if (yNum >= 16 && yNum <= 29) return m;
+                const prefix = yNum >= 30 ? '19' : '20';
+                const y = parseInt(`${prefix}${yy}`, 10), mo = parseInt(mm, 10), da = parseInt(dd, 10);
+                if (!isValidYMD(y, mo, da)) return m;
+                birthSeq++;
+                const fakeBirth = _makeFakeBirth(birthSeq);
+                birthMap.set(fakeBirth, `${prefix}${yy}${mm}${dd}`);
+                return fakeBirth;
+            });
+
+            // 6) "생년월일:" 라벨이 명시된 줄의 6자리 날짜도 마스킹
+            masked = masked.split('\n').map(line => {
+                if (!/^(?:생년월일|생일|주민번호앞자리)\s*[:：\/]/.test(line.trim())) return line;
+                return line.replace(/(?<!\d)(\d{2})([.\-\/]?)(0[1-9]|1[0-2])\2(0[1-9]|[12]\d|3[01])(?!\d)/g, (m, yy, _sep, mm, dd) => {
+                    const yNum = parseInt(yy, 10);
+                    const prefix = yNum >= 26 ? '19' : '20';
+                    const y = parseInt(`${prefix}${yy}`, 10), mo = parseInt(mm, 10), da = parseInt(dd, 10);
+                    if (!isValidYMD(y, mo, da)) return m;
+                    birthSeq++;
+                    const fakeBirth = _makeFakeBirth(birthSeq);
+                    birthMap.set(fakeBirth, `${prefix}${yy}${mm}${dd}`);
+                    return fakeBirth;
+                });
+            }).join('\n');
+
+            return { masked, phoneMap, birthMap, phoneCount: phoneSeq, birthCount: birthSeq };
+        }
+
+        function restorePersonPII(person, phoneMap, birthMap) {
+            const name = String(person.name || '').trim();
+            const company = String(person.company || '').trim();
+
+            let bDigits = String(person.birth || '').replace(/\D/g, '');
+            let realBirth = birthMap.get(bDigits) || (bDigits.length === 6 ? birthMap.get('19' + bDigits) : '') || '';
+            if (!realBirth && bDigits.length === 8 && !bDigits.startsWith('1900')) {
+                realBirth = bDigits;
+            }
+
+            let pDigits = '';
+            if (person.phone) {
+                pDigits = String(person.phone).replace(/\D/g, '');
+            } else {
+                pDigits = `${String(person.phone_f || '').replace(/\D/g, '')}${String(person.phone_b || '').replace(/\D/g, '')}`;
+            }
+            if (pDigits.length === 11 && pDigits.startsWith('010')) pDigits = pDigits.slice(3);
+            const realPhone = phoneMap.get(pDigits);
+            let phone_f = '', phone_b = '';
+            if (realPhone) {
+                phone_f = realPhone.f;
+                phone_b = realPhone.b;
+            } else if (pDigits.length === 8 && !pDigits.startsWith('0000')) {
+                phone_f = pDigits.slice(0, 4);
+                phone_b = pDigits.slice(4, 8);
+            }
+
+            return { name, company, birth: realBirth, phone_f, phone_b };
+        }
+
+        async function _parseWorkerWithAI(maskedText, phoneMap, birthMap) {
+            const todayStr = _localDateOffset(0);
+            const tomorrowStr = _localDateOffset(1);
+            const dayAfterStr = _localDateOffset(2);
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            const todayDow = days[new Date().getDay()];
+
+            const promptText = `당신은 한화임팩트 울산공장 공사 출입신청 정리 비서입니다.
+[날짜 기준표]
+- 오늘 = ${todayStr} (${todayDow}요일)
+- 내일 = ${tomorrowStr}
+- 모레 = ${dayAfterStr}
+
+아래 단톡방/문자 원문에서 공사 출입신청 정보를 추출해 순수 JSON만 반환하세요 (코드블록 \`\`\` 및 설명 금지).
+
+[규칙]
+1. 원문의 가명화된 생년월일(예: 19000101)과 가명화된 전화번호(예: 010-0000-0001)는 절대 숫자를 바꾸지 말고 각 사람에게 매칭된 값 그대로 출력하세요.
+2. edu_date(안전교육일), s_date(공사 착수일), e_date(공사 완료예정일): 모두 YYYY-MM-DD 형식. 교육일 미언급 시 s_date와 동일, 완료일 미언급 시 s_date와 동일.
+3. reason(공사/작업명): 작업 내용을 간결하게 기재.
+4. manager(담당자): 직급 제외 이름만.
+5. people 배열: 모든 작업자를 순서대로 포함. phone_f는 가운데 4자리, phone_b는 끝 4자리, birth는 8자리 숫자 그대로 기재.
+
+[입력 원문]
+${maskedText}
+
+[출력 JSON]
+{"company":"","reason":"","edu_date":"${todayStr}","s_date":"${todayStr}","e_date":"${todayStr}","manager":"","people":[{"name":"","company":"","birth":"19000101","phone_f":"0000","phone_b":"0001"}]}`;
+
+            try {
+                const resp = await fetch(PROXY_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt: promptText })
+                });
+                const resJson = await resp.json().catch(() => ({}));
+                const obj = resJson?.data;
+                if (resp.ok && resJson?.ok && obj && typeof obj === 'object') {
+                    const restoredPeople = Array.isArray(obj.people)
+                        ? obj.people.map(p => restorePersonPII(p, phoneMap, birthMap)).filter(p => p.name || p.birth || p.phone_f)
+                        : [];
+                    const sDate = normalizeDateValue(obj.s_date || '');
+                    const eduDate = normalizeDateValue(obj.edu_date || '') || sDate;
+                    const eDate = normalizeDateValue(obj.e_date || '') || sDate;
+                    return {
+                        company: String(obj.company || '').trim(),
+                        reason: String(obj.reason || '').trim(),
+                        edu_date: eduDate,
+                        s_date: sDate,
+                        e_date: eDate,
+                        manager: String(obj.manager || '').trim(),
+                        people: restoredPeople
+                    };
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        async function autoFillWorker() {
             const raw = document.getElementById('raw_paste').value.trim();
             const msgEl = document.getElementById('parse_msg');
+            const btn = document.getElementById('btn_autofill');
             if (!raw) {
                 msgEl.style.color = '#dc2626';
                 msgEl.textContent = '먼저 붙여넣을 내용을 입력해 주세요!';
                 return;
             }
-            const parsed = parseWorkerText(raw);
+
+            btn.disabled = true;
+            btn.textContent = '🔒 가명화 + AI 분석 중...';
+            msgEl.style.color = '#0369a1';
+            msgEl.textContent = '전화번호·생년월일을 가명화한 뒤 AI가 내용을 정리하고 있습니다...';
+
+            const { masked, phoneMap, birthMap } = maskPII(raw);
+            let parsed = await _parseWorkerWithAI(masked, phoneMap, birthMap);
+            const usedAi = Boolean(parsed);
+
+            btn.disabled = false;
+            btn.textContent = '✨ AI 자동 채우기';
+
+            const localParsed = parseWorkerText(raw);
+            if (!parsed) {
+                parsed = localParsed;
+            } else {
+                if (!parsed.company && localParsed.company) parsed.company = localParsed.company;
+                if (!parsed.reason && localParsed.reason) parsed.reason = localParsed.reason;
+                if (!parsed.edu_date && localParsed.edu_date) parsed.edu_date = localParsed.edu_date;
+                if (!parsed.s_date && localParsed.s_date) parsed.s_date = localParsed.s_date;
+                if (!parsed.e_date && localParsed.e_date) parsed.e_date = localParsed.e_date;
+                if (!parsed.manager && localParsed.manager) parsed.manager = localParsed.manager;
+                if ((!parsed.people || parsed.people.length === 0) && localParsed.people.length > 0) {
+                    parsed.people = localParsed.people;
+                }
+            }
 
             const todayStr = _localDateOffset(0);
             if (/내일/.test(raw) && (!parsed.s_date || parsed.s_date === todayStr)) {
@@ -668,7 +865,9 @@
             }
 
             msgEl.style.color = '#15803d';
-            msgEl.textContent = `✅ 자동 채우기 완료! (작업자 ${people.length}명 · 기기 내 안전 처리)`;
+            msgEl.textContent = usedAi
+                ? `✅ AI 자동 채우기 완료! (작업자 ${people.length}명 · 전화번호/생년월일 가명화 후 로컬 복원)`
+                : `✅ 로컬 자동 채우기 완료! (작업자 ${people.length}명 · 기기 내 안전 처리)`;
         }
 
         document.getElementById('submit_btn').addEventListener('click', () => {
