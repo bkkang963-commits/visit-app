@@ -39,12 +39,80 @@
     .btn-delete { background: #fed7d7; color: #e53e3e; border: none; border-radius: 4px; padding: 2px 8px; font-size: 11px; font-weight: 600; cursor: pointer; }
     .btn-submit { background-color: var(--primary); color: white; width: 100%; height: 46px; border: none; border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer; }
     .btn-submit:hover { background-color: var(--primary-hover); }
+
+    /* 정비오더 조회 UI */
+    .wo-db-banner { text-align: center; font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+    .wo-input-row { display: flex; align-items: center; gap: 6px; }
+    .wo-input-row input { flex: 1; min-width: 0; }
+    .btn-wo-search {
+      flex: 0 0 auto; height: 38px; padding: 0 10px;
+      font-size: 12px; font-weight: 700; border-radius: 8px;
+      background: #fff3e0; color: #c2410c; border: 1px solid #fdba74;
+      cursor: pointer; white-space: nowrap;
+    }
+    .btn-wo-search.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .wo-selected-card {
+      display: none; margin: -4px 0 12px; padding: 9px 11px;
+      background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid var(--primary);
+      border-radius: 8px; font-size: 12px; line-height: 1.45;
+    }
+    .wo-selected-card.not-found {
+      background: #fffbeb; border-color: #fde68a; border-left-color: #d97706; color: #92400e;
+    }
+    .wo-selected-top { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-bottom: 3px; }
+    .wo-tag { font-weight: 800; color: #0f172a; font-size: 12.5px; }
+    .wo-desc { color: #334155; font-weight: 600; word-break: keep-all; }
+    .wo-sub { color: #64748b; font-size: 11px; margin-top: 2px; }
+    .wo-badge {
+      display: inline-block; padding: 1px 6px; border-radius: 4px;
+      font-size: 10.5px; font-weight: 700; line-height: 1.4;
+    }
+    .wo-badge-part { background: #e2e8f0; color: #334155; }
+    .wo-badge-ok { background: #dcfce7; color: #166534; }
+    .wo-badge-req { background: #ffedd5; color: #9a3412; }
+    .wo-badge-done { background: #f1f5f9; color: #475569; }
+    .wo-badge-rej { background: #fee2e2; color: #991b1b; }
+
+    .wo-panel {
+      display: none; margin: -4px 0 12px; padding: 10px;
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;
+    }
+    .wo-panel.open { display: block; }
+    .wo-search-box {
+      width: 100%; height: 36px; padding: 0 10px; font-size: 13px;
+      border: 1px solid #cbd5e1; border-radius: 8px; background: #fff;
+    }
+    .wo-filter-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .wo-part-select { flex: 1; min-width: 100px; height: 32px; font-size: 12px; }
+    .wo-active-toggle {
+      display: inline-flex; align-items: center; gap: 5px; height: 32px;
+      font-size: 12px; font-weight: 600; color: #334155;
+      padding: 0 9px; border: 1px solid #cbd5e1; border-radius: 8px;
+      background: #fff; cursor: pointer; user-select: none;
+    }
+    .wo-active-toggle input { width: auto; height: auto; margin: 0; }
+    .wo-count-info { font-size: 11px; color: #64748b; margin-top: 6px; }
+    .wo-list {
+      list-style: none; margin: 6px 0 0; padding: 0;
+      max-height: 240px; overflow-y: auto;
+      border: 1px solid #e2e8f0; border-radius: 6px; background: #fff;
+    }
+    .wo-list li { padding: 9px 10px; border-bottom: 1px solid #f1f5f9; cursor: pointer; }
+    .wo-list li:last-child { border-bottom: none; }
+    .wo-list li:active, .wo-list li:hover { background: #fff7ed; }
+    .wo-item-top { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-bottom: 2px; }
+    .wo-item-id { font-weight: 800; color: var(--primary); font-size: 13px; }
+    .wo-item-eq { font-weight: 700; color: #0f172a; font-size: 12.5px; }
+    .wo-item-desc { font-size: 12px; color: #334155; line-height: 1.35; word-break: keep-all; }
+    .wo-item-meta { font-size: 10.5px; color: #64748b; margin-top: 2px; }
+    .wo-empty { padding: 14px 10px; text-align: center; font-size: 12px; color: #64748b; }
   </style>
 </head>
 <body>
   <div class="header">
     <h2>📋 작업허가서 신청</h2>
     <p>한화임팩트 정비작업 안전허가 신청서</p>
+    <div id="wo_db_meta" class="wo-db-banner">정비오더 DB 불러오는 중...</div>
   </div>
 
   <form id="permitForm">
@@ -118,7 +186,10 @@
           <div class="grid-2">
             <div class="form-group">
               <label>정비오더</label>
-              <input type="text" class="task-order" required placeholder="예: 4179234">
+              <div class="wo-input-row">
+                <input type="text" class="task-order" inputmode="numeric" maxlength="7" required placeholder="예: 4179234" oninput="onTaskOrderInput(${idx})">
+                <button type="button" class="btn-wo-search" onclick="toggleTaskWoPanel(${idx})">🔍 조회</button>
+              </div>
             </div>
             <div class="form-group">
               <label>작업일자</label>
@@ -127,6 +198,23 @@
                 <span class="date-picker-btn" title="달력에서 선택">📅<input type="date" class="date-picker-native" max="2099-12-31" tabindex="-1" aria-label="달력에서 작업일자 선택"></span>
               </div>
             </div>
+          </div>
+
+          <div class="wo-selected-card"></div>
+
+          <div class="wo-panel">
+            <input type="text" class="wo-search-box" placeholder="오더번호, 설비(TAG), 작업내역 검색..." autocomplete="off" oninput="renderTaskWoList(${idx})">
+            <div class="wo-filter-row">
+              <select class="wo-part-select" onchange="onTaskWoPartChange(${idx})">
+                <option value="">전체 파트</option>
+              </select>
+              <label class="wo-active-toggle">
+                <input type="checkbox" class="wo-active-only" checked onchange="renderTaskWoList(${idx})">
+                진행중만
+              </label>
+            </div>
+            <div class="wo-count-info"></div>
+            <ul class="wo-list"></ul>
           </div>
 
           <div class="grid-2">
@@ -346,6 +434,231 @@
       }
     }
 
+    // =========================================================================
+    // 정비오더 DB 조회 (work_orders.json) — 다건 작업 카드별 지원
+    // =========================================================================
+    const WO_DB_FILE = 'work_orders.json';
+    let WO_LIST = [];
+    let WO_MAP = new Map();
+    let WO_PARTS = [];
+    let woLoaded = false;
+
+    function escHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normSearch(str) {
+      return String(str || '').toLowerCase().replace(/\s+/g, '');
+    }
+
+    function woStatusBadgeClass(status) {
+      if (!status) return 'wo-badge-done';
+      if (status === '작업승인') return 'wo-badge-ok';
+      if (status.includes('요청')) return 'wo-badge-req';
+      if (status.includes('반려') || status.includes('취소')) return 'wo-badge-rej';
+      return 'wo-badge-done';
+    }
+
+    function isActiveWoStatus(status) {
+      return status !== '오더종료' && status !== '오더반려' && status !== '오더취소';
+    }
+
+    function populateCardPartFilter(card) {
+      const sel = card.querySelector('.wo-part-select');
+      if (!sel) return;
+      const savedPart = localStorage.getItem('hw_maint_wo_part') || '';
+      const current = sel.value || savedPart;
+      sel.innerHTML = '<option value="">전체 파트</option>' +
+        WO_PARTS.map(p => `<option value="${escHtml(p)}">${escHtml(p)}</option>`).join('');
+      if (current && WO_PARTS.includes(current)) {
+        sel.value = current;
+      }
+    }
+
+    async function loadWorkOrderDb() {
+      const metaEl = document.getElementById('wo_db_meta');
+      try {
+        const resp = await fetch(`${WO_DB_FILE}?v=${Date.now()}`, { cache: 'no-store' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        const orders = Array.isArray(data) ? data : (Array.isArray(data.orders) ? data.orders : []);
+        WO_LIST = orders;
+        WO_MAP = new Map();
+        const partSet = new Set();
+        for (const o of orders) {
+          const id = String(o.id || '').trim();
+          if (!id) continue;
+          WO_MAP.set(id, o);
+          if (o.part) partSet.add(o.part);
+        }
+        WO_PARTS = Array.from(partSet).sort((a, b) => {
+          if (a === '계기') return -1;
+          if (b === '계기') return 1;
+          return a.localeCompare(b, 'ko');
+        });
+        woLoaded = true;
+
+        const updatedAt = (!Array.isArray(data) && data.updated_at) ? data.updated_at : '';
+        metaEl.textContent = updatedAt
+          ? `정비오더 DB 기준: ${updatedAt} · ${orders.length}건`
+          : `정비오더 DB: ${orders.length}건`;
+
+        document.querySelectorAll('.task-card').forEach(card => {
+          populateCardPartFilter(card);
+          const idx = Number(card.id.replace('taskCard_', ''));
+          renderTaskSelectedWo(idx);
+          if (card.querySelector('.wo-panel')?.classList.contains('open')) {
+            renderTaskWoList(idx);
+          }
+        });
+      } catch (err) {
+        metaEl.textContent = '정비오더 DB 로드 실패 (직접 입력 가능)';
+      }
+    }
+
+    function renderTaskSelectedWo(idx) {
+      const card = document.getElementById(`taskCard_${idx}`);
+      if (!card) return;
+      const selCard = card.querySelector('.wo-selected-card');
+      const id = card.querySelector('.task-order').value.trim();
+      if (!woLoaded || id.length !== 7) {
+        selCard.style.display = 'none';
+        selCard.className = 'wo-selected-card';
+        selCard.innerHTML = '';
+        return;
+      }
+      const o = WO_MAP.get(id);
+      if (!o) {
+        selCard.className = 'wo-selected-card not-found';
+        selCard.innerHTML = `ℹ️ 최근 동기화 DB에 없는 오더번호(<b>${escHtml(id)}</b>)입니다. (직접 입력 신청 가능)`;
+        selCard.style.display = 'block';
+        return;
+      }
+      const period = (o.start || o.end) ? `${o.start || '-'} ~ ${o.end || '-'}` : '-';
+      selCard.className = 'wo-selected-card';
+      selCard.innerHTML = `
+        <div class="wo-selected-top">
+          <span class="wo-tag">${escHtml(o.eq || '-')}</span>
+          ${o.part ? `<span class="wo-badge wo-badge-part">${escHtml(o.part)}</span>` : ''}
+          ${o.status ? `<span class="wo-badge ${woStatusBadgeClass(o.status)}">${escHtml(o.status)}</span>` : ''}
+        </div>
+        <div class="wo-desc">${escHtml(o.desc || '(작업내역 없음)')}</div>
+        <div class="wo-sub">계획일: ${escHtml(period)}${o.type ? ` · ${escHtml(o.type)}` : ''}</div>
+      `;
+      selCard.style.display = 'block';
+    }
+
+    function onTaskOrderInput(idx) {
+      const card = document.getElementById(`taskCard_${idx}`);
+      if (!card) return;
+      const input = card.querySelector('.task-order');
+      const digits = input.value.replace(/\D/g, '').slice(0, 7);
+      if (input.value !== digits) input.value = digits;
+      renderTaskSelectedWo(idx);
+    }
+
+    function toggleTaskWoPanel(idx) {
+      const card = document.getElementById(`taskCard_${idx}`);
+      if (!card) return;
+      const panel = card.querySelector('.wo-panel');
+      const btn = card.querySelector('.btn-wo-search');
+      const isOpen = panel.classList.toggle('open');
+      btn.classList.toggle('active', isOpen);
+      btn.textContent = isOpen ? '▲ 닫기' : '🔍 조회';
+      if (isOpen) {
+        const searchEl = card.querySelector('.wo-search-box');
+        const curId = card.querySelector('.task-order').value.trim();
+        if (curId && !searchEl.value.trim()) {
+          searchEl.value = curId;
+        }
+        renderTaskWoList(idx);
+        setTimeout(() => searchEl.focus(), 50);
+      }
+    }
+
+    function onTaskWoPartChange(idx) {
+      const card = document.getElementById(`taskCard_${idx}`);
+      if (!card) return;
+      const part = card.querySelector('.wo-part-select').value;
+      localStorage.setItem('hw_maint_wo_part', part);
+      renderTaskWoList(idx);
+    }
+
+    function selectTaskWorkOrder(idx, id) {
+      const card = document.getElementById(`taskCard_${idx}`);
+      if (!card) return;
+      card.querySelector('.task-order').value = id;
+      renderTaskSelectedWo(idx);
+
+      const o = WO_MAP.get(id);
+      const descInput = card.querySelector('.task-desc');
+      if (o && o.desc && descInput && !descInput.value.trim()) {
+        descInput.value = o.desc;
+      }
+
+      const panel = card.querySelector('.wo-panel');
+      const btn = card.querySelector('.btn-wo-search');
+      panel.classList.remove('open');
+      btn.classList.remove('active');
+      btn.textContent = '🔍 조회';
+    }
+
+    function renderTaskWoList(idx) {
+      const card = document.getElementById(`taskCard_${idx}`);
+      if (!card) return;
+      const listEl = card.querySelector('.wo-list');
+      const countEl = card.querySelector('.wo-count-info');
+      if (!woLoaded) {
+        countEl.textContent = '';
+        listEl.innerHTML = '<li class="wo-empty">정비오더 DB를 불러오는 중입니다...</li>';
+        return;
+      }
+      const rawQ = card.querySelector('.wo-search-box').value.trim();
+      const qTokens = rawQ ? rawQ.split(/\s+/).map(normSearch).filter(Boolean) : [];
+      const partFilter = card.querySelector('.wo-part-select').value;
+      const activeOnly = card.querySelector('.wo-active-only').checked;
+
+      const matched = [];
+      for (const o of WO_LIST) {
+        if (partFilter && o.part !== partFilter) continue;
+        if (activeOnly && !isActiveWoStatus(o.status)) continue;
+        if (qTokens.length > 0) {
+          const hay = normSearch(`${o.id} ${o.eq} ${o.desc} ${o.part} ${o.type}`);
+          if (!qTokens.every(t => hay.includes(t))) continue;
+        }
+        matched.push(o);
+      }
+
+      const MAX_SHOW = 50;
+      if (matched.length === 0) {
+        countEl.textContent = '검색 결과 0건';
+        listEl.innerHTML = '<li class="wo-empty">일치하는 정비오더가 없습니다.<br>(오더종료 건을 보려면 "진행중만" 체크를 해제해 보세요)</li>';
+        return;
+      }
+      countEl.textContent = matched.length > MAX_SHOW
+        ? `검색 결과 ${matched.length}건 중 상위 ${MAX_SHOW}건 표시 (검색어로 더 좁혀보세요)`
+        : `검색 결과 ${matched.length}건 (클릭하면 오더번호 자동 입력)`;
+
+      listEl.innerHTML = matched.slice(0, MAX_SHOW).map(o => {
+        const period = (o.start || o.end) ? `${o.start || '-'} ~ ${o.end || '-'}` : '-';
+        return `<li onclick="selectTaskWorkOrder(${idx}, '${escHtml(o.id)}')">
+          <div class="wo-item-top">
+            <span class="wo-item-id">${escHtml(o.id)}</span>
+            <span class="wo-item-eq">${escHtml(o.eq || '-')}</span>
+            ${o.part ? `<span class="wo-badge wo-badge-part">${escHtml(o.part)}</span>` : ''}
+            ${o.status ? `<span class="wo-badge ${woStatusBadgeClass(o.status)}">${escHtml(o.status)}</span>` : ''}
+          </div>
+          <div class="wo-item-desc">${escHtml(o.desc || '')}</div>
+          <div class="wo-item-meta">${escHtml(period)}${o.type ? ` · ${escHtml(o.type)}` : ''}</div>
+        </li>`;
+      }).join('');
+    }
+
     function addTask() {
       const taskList = document.getElementById('taskList');
       const div = document.createElement('div');
@@ -357,6 +670,7 @@
       const dateEl = newCard.querySelector('.task-date');
       bindDateInput(dateEl);
       setDateInputValue(dateEl, today);
+      if (woLoaded) populateCardPartFilter(newCard);
       taskIndex++;
     }
 
@@ -366,6 +680,7 @@
     }
 
     addTask();
+    loadWorkOrderDb();
 
     document.getElementById('permitForm').addEventListener('submit', function(e) {
       e.preventDefault();
