@@ -84,6 +84,89 @@
             background: #E2E8F0; color: #334155; border-radius: 8px;
         }
         .ai-status { font-size: 12px; font-weight: 700; margin-top: 6px; min-height: 16px; }
+
+        /* 정비오더 조회 UI */
+        .wo-label-row {
+            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+            margin-bottom: 8px;
+        }
+        .wo-label-row label { margin-bottom: 0; }
+        .wo-db-meta { font-size: 11px; color: var(--hw-gray); font-weight: 500; }
+        .wo-input-row { display: flex; align-items: center; gap: 8px; }
+        .wo-input-row input { flex: 1; }
+        .btn-wo-search {
+            flex: 0 0 auto; width: auto; margin: 0; padding: 8px 12px;
+            font-size: 13px; font-weight: 700; border-radius: 6px;
+            background: #FFF3E0; color: #C2410C; border: 1px solid #FDBA74;
+            white-space: nowrap;
+        }
+        .btn-wo-search.active { background: var(--hw-orange); color: #fff; border-color: var(--hw-orange); }
+        .wo-selected-card {
+            display: none; margin-top: 10px; padding: 10px 12px;
+            background: #F8FAFC; border: 1px solid #CBD5E1; border-left: 4px solid var(--hw-orange);
+            border-radius: 6px; font-size: 12.5px; line-height: 1.5;
+        }
+        .wo-selected-card.not-found {
+            background: #FFFBEB; border-color: #FDE68A; border-left-color: #D97706; color: #92400E;
+        }
+        .wo-selected-top {
+            display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 4px;
+        }
+        .wo-tag { font-weight: 800; color: #0F172A; font-size: 13px; }
+        .wo-desc { color: #334155; font-weight: 600; word-break: keep-all; }
+        .wo-sub { color: #64748B; font-size: 11.5px; margin-top: 3px; }
+        .wo-badge {
+            display: inline-block; padding: 1px 6px; border-radius: 4px;
+            font-size: 11px; font-weight: 700; line-height: 1.4;
+        }
+        .wo-badge-part { background: #E2E8F0; color: #334155; }
+        .wo-badge-ok { background: #DCFCE7; color: #166534; }
+        .wo-badge-req { background: #FFEDD5; color: #9A3412; }
+        .wo-badge-done { background: #F1F5F9; color: #475569; }
+        .wo-badge-rej { background: #FEE2E2; color: #991B1B; }
+
+        .wo-panel {
+            display: none; margin-top: 12px; padding-top: 12px;
+            border-top: 1px dashed #E2E8F0;
+        }
+        .wo-panel.open { display: block; }
+        .wo-search-box {
+            width: 100%; padding: 9px 11px; font-size: 14px;
+            border: 1.5px solid #CBD5E1; border-radius: 6px; background: #F8FAFC;
+            box-sizing: border-box;
+        }
+        .wo-search-box:focus { border-color: var(--hw-orange); background: #fff; }
+        .wo-filter-row {
+            display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap;
+        }
+        .wo-part-select {
+            flex: 1; min-width: 110px; padding: 6px 8px; font-size: 12.5px;
+            border: 1px solid #CBD5E1; border-radius: 6px; background: #fff;
+        }
+        .wo-active-toggle {
+            display: inline-flex; align-items: center; gap: 5px;
+            font-size: 12px; font-weight: 600; color: #334155;
+            padding: 6px 9px; border: 1px solid #CBD5E1; border-radius: 6px;
+            background: #fff; cursor: pointer; margin: 0; user-select: none;
+        }
+        .wo-active-toggle input { width: auto; margin: 0; padding: 0; border: none; }
+        .wo-count-info { font-size: 11.5px; color: #64748B; margin-top: 6px; }
+        .wo-list {
+            list-style: none; margin: 6px 0 0; padding: 0;
+            max-height: 260px; overflow-y: auto;
+            border: 1px solid #E2E8F0; border-radius: 6px; background: #fff;
+        }
+        .wo-list li {
+            padding: 10px 11px; border-bottom: 1px solid #F1F5F9; cursor: pointer;
+        }
+        .wo-list li:last-child { border-bottom: none; }
+        .wo-list li:active, .wo-list li:hover { background: #FFF7ED; }
+        .wo-item-top { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-bottom: 3px; }
+        .wo-item-id { font-weight: 800; color: var(--hw-orange); font-size: 13.5px; }
+        .wo-item-eq { font-weight: 700; color: #0F172A; font-size: 13px; }
+        .wo-item-desc { font-size: 12.5px; color: #334155; line-height: 1.35; word-break: keep-all; }
+        .wo-item-meta { font-size: 11px; color: #64748B; margin-top: 2px; }
+        .wo-empty { padding: 16px 12px; text-align: center; font-size: 12.5px; color: #64748B; }
     </style>
 </head>
 <body>
@@ -106,8 +189,30 @@
         </div>
 
         <div class="form-group">
-            <label>정비오더 (7자리 숫자)</label>
-            <input type="number" id="order_id" placeholder="예: 4183088" oninput="limitLength(this, 7)">
+            <div class="wo-label-row">
+                <label for="order_id">정비오더 (7자리 숫자)</label>
+                <span id="wo_db_meta" class="wo-db-meta">오더 DB 불러오는 중...</span>
+            </div>
+            <div class="wo-input-row">
+                <input type="number" id="order_id" placeholder="예: 4183088" oninput="limitLength(this, 7); onOrderIdInput();">
+                <button type="button" id="btn_wo_toggle" class="btn-wo-search" onclick="toggleWoPanel()">🔍 오더 조회</button>
+            </div>
+            <div id="wo_selected_card" class="wo-selected-card"></div>
+
+            <div id="wo_panel" class="wo-panel">
+                <input type="text" id="wo_search_input" class="wo-search-box" placeholder="오더번호, 설비(TAG), 작업내역 검색..." autocomplete="off" oninput="renderWoList()">
+                <div class="wo-filter-row">
+                    <select id="wo_part_filter" class="wo-part-select" onchange="onWoPartChange()">
+                        <option value="">전체 파트</option>
+                    </select>
+                    <label class="wo-active-toggle">
+                        <input type="checkbox" id="wo_active_only" checked onchange="renderWoList()">
+                        진행중만
+                    </label>
+                </div>
+                <div id="wo_count_info" class="wo-count-info"></div>
+                <ul id="wo_list" class="wo-list"></ul>
+            </div>
         </div>
 
         <div class="form-group">
@@ -301,9 +406,207 @@
             }
         }
 
+        // =====================================================================
+        // 정비오더 DB 조회 (work_orders.json)
+        // =====================================================================
+        const WO_DB_FILE = 'work_orders.json';
+        let WO_LIST = [];
+        let WO_MAP = new Map();
+        let woLoaded = false;
+
+        function escHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function normSearch(str) {
+            return String(str || '').toLowerCase().replace(/\s+/g, '');
+        }
+
+        function woStatusBadgeClass(status) {
+            if (!status) return 'wo-badge-done';
+            if (status === '작업승인') return 'wo-badge-ok';
+            if (status.includes('요청')) return 'wo-badge-req';
+            if (status.includes('반려') || status.includes('취소')) return 'wo-badge-rej';
+            return 'wo-badge-done';
+        }
+
+        function isActiveWoStatus(status) {
+            return status !== '오더종료' && status !== '오더반려' && status !== '오더취소';
+        }
+
+        async function loadWorkOrderDb() {
+            const metaEl = document.getElementById('wo_db_meta');
+            try {
+                const resp = await fetch(`${WO_DB_FILE}?v=${Date.now()}`, { cache: 'no-store' });
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const data = await resp.json();
+                const orders = Array.isArray(data) ? data : (Array.isArray(data.orders) ? data.orders : []);
+                WO_LIST = orders;
+                WO_MAP = new Map();
+                const partSet = new Set();
+                for (const o of orders) {
+                    const id = String(o.id || '').trim();
+                    if (!id) continue;
+                    WO_MAP.set(id, o);
+                    if (o.part) partSet.add(o.part);
+                }
+                woLoaded = true;
+
+                // 파트 필터 옵션 구성 (계기 우선 정렬)
+                const partSel = document.getElementById('wo_part_filter');
+                const savedPart = localStorage.getItem('hw_maint_wo_part') || '';
+                const sortedParts = Array.from(partSet).sort((a, b) => {
+                    if (a === '계기') return -1;
+                    if (b === '계기') return 1;
+                    return a.localeCompare(b, 'ko');
+                });
+                partSel.innerHTML = '<option value="">전체 파트</option>' +
+                    sortedParts.map(p => `<option value="${escHtml(p)}">${escHtml(p)}</option>`).join('');
+                if (savedPart && partSet.has(savedPart)) {
+                    partSel.value = savedPart;
+                }
+
+                const updatedAt = (!Array.isArray(data) && data.updated_at) ? data.updated_at : '';
+                metaEl.textContent = updatedAt
+                    ? `DB ${updatedAt} · ${orders.length}건`
+                    : `DB ${orders.length}건`;
+
+                onOrderIdInput();
+                if (document.getElementById('wo_panel').classList.contains('open')) {
+                    renderWoList();
+                }
+            } catch (err) {
+                metaEl.textContent = '오더 DB 로드 실패 (직접 입력 가능)';
+            }
+        }
+
+        function onWoPartChange() {
+            const part = document.getElementById('wo_part_filter').value;
+            localStorage.setItem('hw_maint_wo_part', part);
+            renderWoList();
+        }
+
+        function toggleWoPanel() {
+            const panel = document.getElementById('wo_panel');
+            const btn = document.getElementById('btn_wo_toggle');
+            const isOpen = panel.classList.toggle('open');
+            btn.classList.toggle('active', isOpen);
+            btn.textContent = isOpen ? '▲ 닫기' : '🔍 오더 조회';
+            if (isOpen) {
+                const searchEl = document.getElementById('wo_search_input');
+                const curId = document.getElementById('order_id').value.trim();
+                if (curId && !searchEl.value.trim()) {
+                    searchEl.value = curId;
+                }
+                renderWoList();
+                setTimeout(() => searchEl.focus(), 50);
+            }
+        }
+
+        function renderSelectedWorkOrder(orderId) {
+            const card = document.getElementById('wo_selected_card');
+            const id = String(orderId || '').trim();
+            if (!woLoaded || id.length !== 7) {
+                card.style.display = 'none';
+                card.className = 'wo-selected-card';
+                card.innerHTML = '';
+                return;
+            }
+            const o = WO_MAP.get(id);
+            if (!o) {
+                card.className = 'wo-selected-card not-found';
+                card.innerHTML = `ℹ️ 최근 동기화 DB에 없는 오더번호(<b>${escHtml(id)}</b>)입니다. (직접 입력 전송 가능)`;
+                card.style.display = 'block';
+                return;
+            }
+            const period = (o.start || o.end) ? `${o.start || '-'} ~ ${o.end || '-'}` : '-';
+            card.className = 'wo-selected-card';
+            card.innerHTML = `
+                <div class="wo-selected-top">
+                    <span class="wo-tag">${escHtml(o.eq || '-')}</span>
+                    ${o.part ? `<span class="wo-badge wo-badge-part">${escHtml(o.part)}</span>` : ''}
+                    ${o.status ? `<span class="wo-badge ${woStatusBadgeClass(o.status)}">${escHtml(o.status)}</span>` : ''}
+                </div>
+                <div class="wo-desc">${escHtml(o.desc || '(작업내역 없음)')}</div>
+                <div class="wo-sub">계획일: ${escHtml(period)}${o.type ? ` · ${escHtml(o.type)}` : ''}</div>
+            `;
+            card.style.display = 'block';
+        }
+
+        function onOrderIdInput() {
+            const id = document.getElementById('order_id').value.trim();
+            renderSelectedWorkOrder(id);
+        }
+
+        function selectWorkOrder(id) {
+            const input = document.getElementById('order_id');
+            input.value = id;
+            renderSelectedWorkOrder(id);
+            const panel = document.getElementById('wo_panel');
+            const btn = document.getElementById('btn_wo_toggle');
+            panel.classList.remove('open');
+            btn.classList.remove('active');
+            btn.textContent = '🔍 오더 조회';
+        }
+
+        function renderWoList() {
+            const listEl = document.getElementById('wo_list');
+            const countEl = document.getElementById('wo_count_info');
+            if (!woLoaded) {
+                countEl.textContent = '';
+                listEl.innerHTML = '<li class="wo-empty">오더 DB를 불러오는 중입니다...</li>';
+                return;
+            }
+            const rawQ = document.getElementById('wo_search_input').value.trim();
+            const qTokens = rawQ ? rawQ.split(/\s+/).map(normSearch).filter(Boolean) : [];
+            const partFilter = document.getElementById('wo_part_filter').value;
+            const activeOnly = document.getElementById('wo_active_only').checked;
+
+            const matched = [];
+            for (const o of WO_LIST) {
+                if (partFilter && o.part !== partFilter) continue;
+                if (activeOnly && !isActiveWoStatus(o.status)) continue;
+                if (qTokens.length > 0) {
+                    const hay = normSearch(`${o.id} ${o.eq} ${o.desc} ${o.part} ${o.type}`);
+                    if (!qTokens.every(t => hay.includes(t))) continue;
+                }
+                matched.push(o);
+            }
+
+            const MAX_SHOW = 50;
+            if (matched.length === 0) {
+                countEl.textContent = '검색 결과 0건';
+                listEl.innerHTML = '<li class="wo-empty">일치하는 정비오더가 없습니다.<br>(오더종료 건을 보려면 "진행중만" 체크를 해제해 보세요)</li>';
+                return;
+            }
+            countEl.textContent = matched.length > MAX_SHOW
+                ? `검색 결과 ${matched.length}건 중 상위 ${MAX_SHOW}건 표시 (검색어로 더 좁혀보세요)`
+                : `검색 결과 ${matched.length}건 (클릭하면 오더번호 자동 입력)`;
+
+            listEl.innerHTML = matched.slice(0, MAX_SHOW).map(o => {
+                const period = (o.start || o.end) ? `${o.start || '-'} ~ ${o.end || '-'}` : '-';
+                return `<li onclick="selectWorkOrder('${escHtml(o.id)}')">
+                    <div class="wo-item-top">
+                        <span class="wo-item-id">${escHtml(o.id)}</span>
+                        <span class="wo-item-eq">${escHtml(o.eq || '-')}</span>
+                        ${o.part ? `<span class="wo-badge wo-badge-part">${escHtml(o.part)}</span>` : ''}
+                        ${o.status ? `<span class="wo-badge ${woStatusBadgeClass(o.status)}">${escHtml(o.status)}</span>` : ''}
+                    </div>
+                    <div class="wo-item-desc">${escHtml(o.desc || '')}</div>
+                    <div class="wo-item-meta">${escHtml(period)}${o.type ? ` · ${escHtml(o.type)}` : ''}</div>
+                </li>`;
+            }).join('');
+        }
+
         // 작성자/결재선 자동 기억 (localStorage)
         const SAVE_IDS = ['approver1', 'approver2', 'approver3', 'ref', 'receive'];
         window.addEventListener('DOMContentLoaded', () => {
+            loadWorkOrderDb();
             const today = _localDateOffset(0);
             const sEl = document.getElementById('s_date');
             const eEl = document.getElementById('e_date');
@@ -404,6 +707,7 @@ ${raw}
 
             if (parsed.order_id && /^\d{7}$/.test(String(parsed.order_id))) {
                 document.getElementById('order_id').value = String(parsed.order_id);
+                onOrderIdInput();
             }
             // 상대 날짜 안전 보정 (경량 모델이 간혹 어제/그저께 계산을 놓칠 때 100% 보정)
             let sDate = parsed.s_date || todayStr;
