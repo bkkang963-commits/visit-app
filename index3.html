@@ -84,6 +84,35 @@
             background: #E2E8F0; color: #334155; border-radius: 8px;
         }
         .ai-status { font-size: 12px; font-weight: 700; margin-top: 6px; min-height: 16px; }
+        .voice-chips {
+            display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px;
+        }
+        .voice-chip {
+            font-size: 11px; font-weight: 700; color: #9A3412;
+            background: #FFEDD5; border: 1px solid #FDBA74;
+            padding: 2px 8px; border-radius: 999px;
+        }
+        .btn-voice-rec {
+            width: 100%; margin: 0 0 8px 0; padding: 12px 14px;
+            font-size: 14.5px; font-weight: 800; border-radius: 8px;
+            background: linear-gradient(135deg, #FF6600, #EA580C); color: #fff;
+            border: none; cursor: pointer; display: flex; align-items: center;
+            justify-content: center; gap: 7px;
+            box-shadow: 0 2px 6px rgba(234, 88, 12, 0.25);
+        }
+        .btn-voice-rec.recording {
+            background: linear-gradient(135deg, #DC2626, #B91C1C);
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.25);
+            animation: voicePulse 1.2s infinite;
+        }
+        .btn-voice-rec:disabled { opacity: 0.6; cursor: wait; animation: none; }
+        @keyframes voicePulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(0.985); }
+        }
+        .voice-tip {
+            font-size: 11.5px; color: #7C2D12; margin-top: 7px; line-height: 1.4;
+        }
         .label-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
         .label-row label { margin-bottom: 0; }
         .btn-plus-one {
@@ -196,16 +225,24 @@
             <h3>정비 이력 작성 (RPA용)</h3>
         </div>
 
-        <!-- 0. AI 정비이력 자동 작성 카드 -->
+        <!-- 0. AI 정비이력 자동 작성 카드 (음성 녹음 + 키보드 마이크 유도) -->
         <div class="ai-card">
             <div class="ai-head">
-                <span class="ai-title">🤖 AI 정비이력 자동 다듬기</span>
+                <span class="ai-title">🎙️ 말로 편하게 입력 → AI 정비이력 자동 정리</span>
             </div>
-            <textarea id="ai_input" placeholder="편하게 말하듯 적어주세요!&#10;예: 어제 작업시작해서 오늘 끝났고, transmitter가 고장인것 같아서 점검했는데 물이 들어간거 같다. 새걸로 교체했다. (2시간)"></textarea>
+            <div class="voice-chips">
+                <span class="voice-chip">① 언제</span>
+                <span class="voice-chip">② 어디가 이상</span>
+                <span class="voice-chip">③ 어떻게 조치</span>
+                <span class="voice-chip">④ 몇 시간</span>
+            </div>
+            <button type="button" class="btn-voice-rec" id="btn_voice_rec" onclick="toggleVoiceRecord()">🎙️ 눌러서 말로 입력하기 (녹음 → 자동 정리)</button>
+            <textarea id="ai_input" placeholder="위 버튼으로 말하거나, 키보드 마이크(🎤)로 편하게 말하세요!&#10;예: 어제 시작해서 오늘 끝났고 트랜스미터 물 들어가서 새 걸로 갈았어, 두 시간 걸렸어"></textarea>
             <div class="ai-btn-row">
                 <button type="button" class="btn-ai-run" id="btn_ai_run" onclick="runAiMaintenance()">✨ AI로 다듬어 채우기</button>
                 <button type="button" class="btn-ai-clr" onclick="clearAiInput()">지우기</button>
             </div>
+            <div class="voice-tip">💡 녹음이 안 되는 기기에서는 위 입력창을 누르고 휴대폰 키보드 마이크(🎤)로 말씀해 주세요!</div>
             <div id="ai_status" class="ai-status"></div>
         </div>
 
@@ -744,23 +781,32 @@
 
         const PROXY_URL = 'https://maint-ai-proxy.maint-ai-proxy.workers.dev';
 
-        async function runAiMaintenance() {
-            const raw = document.getElementById('ai_input').value.trim();
-            const st = document.getElementById('ai_status');
-            const btn = document.getElementById('btn_ai_run');
-            if (!raw) {
-                st.style.color = '#DC2626';
-                st.textContent = '먼저 작업 내용을 자유롭게 입력해 주세요!';
-                return;
-            }
-
+        function _buildMaintPrompt(rawText, isAudio = false) {
             const todayStr = _localDateOffset(0);
             const yesterdayStr = _localDateOffset(-1);
             const twoDaysAgoStr = _localDateOffset(-2);
             const threeDaysAgoStr = _localDateOffset(-3);
             const tomorrowStr = _localDateOffset(1);
 
-            const promptText = `당신은 석유화학 플랜트(한화임팩트 울산공장) 설비 정비이력 작성 전문가입니다.
+            const intro = isAudio
+                ? `첨부된 한국어 음성 녹음 내용을 정확히 듣고, 사내 SAP/정비이력 양식에 어울리는 간결하고 전문적인 정비 용어로 다듬어 순수 JSON만 반환하세요 (코드블록 \`\`\` 및 설명 금지).`
+                : `사용자가 구어체로 적은 아래 작업 내용을 사내 SAP/정비이력 양식에 어울리는 간결하고 전문적인 정비 용어로 다듬어 순수 JSON만 반환하세요 (코드블록 \`\`\` 및 설명 금지).`;
+
+            const extraRule = isAudio
+                ? `\n10. transcript: 사용자가 음성으로 말한 내용을 자연스러운 한국어 원문 1~2문장으로 받아적기.`
+                : '';
+
+            const inputBlock = isAudio
+                ? `[입력]\n첨부된 음성 녹음 파일 (추가 메모: ${rawText || '없음'})`
+                : `[사용자 입력]\n${rawText}`;
+
+            const schema = isAudio
+                ? `{"transcript":"","order_id":"","part":"","s_date":"${todayStr}","e_date":"${todayStr}","work_status":"정상작업","cancel_reason":"","phenom":"","problem":"","work_detail":"","cause":"","work_time":""}`
+                : `{"order_id":"","part":"","s_date":"${todayStr}","e_date":"${todayStr}","work_status":"정상작업","cancel_reason":"","phenom":"","problem":"","work_detail":"","cause":"","work_time":""}`;
+
+            return {
+                todayStr, yesterdayStr, twoDaysAgoStr,
+                promptText: `당신은 석유화학 플랜트(한화임팩트 울산공장) 설비 정비이력 작성 전문가입니다.
 [날짜 기준표 — 반드시 아래 표의 날짜를 그대로 사용하세요]
 - 오늘 = ${todayStr}
 - 어제 = ${yesterdayStr}
@@ -768,7 +814,7 @@
 - 3일전 = ${threeDaysAgoStr}
 - 내일 = ${tomorrowStr}
 
-사용자가 구어체로 적은 아래 작업 내용을 사내 SAP/정비이력 양식에 어울리는 간결하고 전문적인 정비 용어로 다듬어 순수 JSON만 반환하세요 (코드블록 \`\`\` 및 설명 금지).
+${intro}
 
 [규칙]
 1. s_date(작업시작일), e_date(작업종료일)는 위 날짜 기준표를 정확히 적용하세요. (예: "어제 시작해서 오늘 끝났다" -> s_date="${yesterdayStr}", e_date="${todayStr}")
@@ -779,13 +825,236 @@
 6. work_status: 반드시 "정상작업", "오더취소", "재작업" 중 1개 선택.
 7. order_id: 7자리 오더번호가 언급된 경우만 숫자 7자리 입력, 없으면 "".
 8. work_time: 작업시간이 언급된 경우 숫자만(예: "2"), 없으면 "".
-9. part: 계기/트랜스미터/센서/분석기/계장/포지셔너/PLC/DCS/레벨·압력·온도·유량계 관련이면 "계기", 기계면 "기계", 배관이면 "배관", 전기면 "전기", 불명확하면 "".
+9. part: 계기/트랜스미터/센서/분석기/계장/포지셔너/PLC/DCS/레벨·압력·온도·유량계 관련이면 "계기", 기계면 "기계", 배관이면 "배관", 전기면 "전기", 불명확하면 "".${extraRule}
 
-[사용자 입력]
-${raw}
+${inputBlock}
 
 [출력 JSON]
-{"order_id":"","part":"","s_date":"${todayStr}","e_date":"${todayStr}","work_status":"정상작업","cancel_reason":"","phenom":"","problem":"","work_detail":"","cause":"","work_time":""}`;
+${schema}`
+            };
+        }
+
+        function _applyAiParsedResult(parsed, rawForFallback, dates) {
+            const { todayStr, yesterdayStr, twoDaysAgoStr } = dates;
+            const refText = String(parsed.transcript || rawForFallback || '');
+            if (parsed.transcript) {
+                document.getElementById('ai_input').value = String(parsed.transcript).trim();
+            }
+
+            if (parsed.order_id && /^\d{7}$/.test(String(parsed.order_id))) {
+                document.getElementById('order_id').value = String(parsed.order_id);
+                onOrderIdInput();
+            }
+            // 상대 날짜 안전 보정
+            let sDate = parsed.s_date || todayStr;
+            let eDate = parsed.e_date || todayStr;
+            if (/어제/.test(refText) && sDate === todayStr) sDate = yesterdayStr;
+            if (/그저께|그제|이틀\s*전/.test(refText) && sDate === todayStr) sDate = twoDaysAgoStr;
+            if (/어제/.test(refText) && !/오늘/.test(refText) && eDate === todayStr) eDate = yesterdayStr;
+            if (/오늘/.test(refText)) eDate = todayStr;
+
+            if (sDate) setDateInputValue(document.getElementById('s_date'), sDate);
+            if (eDate) setDateInputValue(document.getElementById('e_date'), eDate);
+            if (parsed.work_status && ['정상작업', '오더취소', '재작업'].includes(parsed.work_status)) {
+                document.getElementById('work_status').value = parsed.work_status;
+                toggleCancelReason();
+            }
+            if (parsed.cancel_reason) document.getElementById('cancel_reason').value = parsed.cancel_reason;
+            if (parsed.phenom) document.getElementById('phenom').value = parsed.phenom;
+            if (parsed.problem) document.getElementById('problem').value = parsed.problem;
+            if (parsed.work_detail) document.getElementById('work_detail').value = parsed.work_detail;
+            if (parsed.cause) document.getElementById('cause').value = parsed.cause;
+            if (parsed.work_time !== undefined && String(parsed.work_time).trim() !== '') {
+                document.getElementById('work_time').value = String(parsed.work_time).replace(/[^\d.]/g, '');
+            }
+            // 이미 오더 DB로 파트가 확정된 경우 덮어쓰지 않고, 비어 있을 때만 AI 추론 파트 반영
+            if (!document.getElementById('part_type').value) {
+                const detectedPart = ['계기', '기계', '배관', '전기', '기타'].includes(parsed.part)
+                    ? parsed.part
+                    : (/계기|계장|트랜스미터|transmitter|분석기|센서|포지셔너|positioner|plc|dcs|레벨계|압력계|온도계|유량계/i.test(refText) ? '계기' : '');
+                if (detectedPart) {
+                    document.getElementById('part_type').value = detectedPart;
+                    applyPartApprovalRoute();
+                }
+            }
+        }
+
+        // =====================================================================
+        // 음성 녹음 → Gemini 오디오 직통 파싱 (미지원/권한 거부 시 키보드 마이크 안내 폴백)
+        // =====================================================================
+        let _mediaRecorder = null;
+        let _audioChunks = [];
+        let _recordStream = null;
+        let _recordTimer = null;
+        let _recordSec = 0;
+
+        function _fallbackToKeyboardMic(reasonMsg) {
+            const st = document.getElementById('ai_status');
+            const inp = document.getElementById('ai_input');
+            st.style.color = '#0369A1';
+            st.textContent = `${reasonMsg} 입력창을 누르고 휴대폰 키보드 마이크(🎤)로 말씀해 주세요!`;
+            inp.focus();
+        }
+
+        function _pickAudioMimeType() {
+            if (typeof MediaRecorder === 'undefined') return '';
+            const cands = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg'];
+            for (const c of cands) {
+                if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c)) return c;
+            }
+            return '';
+        }
+
+        function _blobToBase64(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    const res = String(reader.result || '');
+                    const idx = res.indexOf(',');
+                    resolve(idx >= 0 ? res.slice(idx + 1) : res);
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        async function toggleVoiceRecord() {
+            const voiceBtn = document.getElementById('btn_voice_rec');
+            const st = document.getElementById('ai_status');
+
+            // 이미 녹음 중이면 중지 → 전송
+            if (_mediaRecorder && _mediaRecorder.state === 'recording') {
+                clearInterval(_recordTimer);
+                _mediaRecorder.stop();
+                return;
+            }
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+                _fallbackToKeyboardMic('🎙️ 이 브라우저는 직접 녹음을 지원하지 않습니다.');
+                return;
+            }
+
+            try {
+                _recordStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            } catch (err) {
+                _fallbackToKeyboardMic('🎙️ 마이크 권한이 허용되지 않았습니다.');
+                return;
+            }
+
+            _audioChunks = [];
+            const mimeType = _pickAudioMimeType();
+            try {
+                _mediaRecorder = mimeType ? new MediaRecorder(_recordStream, { mimeType }) : new MediaRecorder(_recordStream);
+            } catch (err) {
+                _recordStream.getTracks().forEach(t => t.stop());
+                _fallbackToKeyboardMic('🎙️ 녹음 초기화에 실패했습니다.');
+                return;
+            }
+
+            _mediaRecorder.ondataavailable = (e) => {
+                if (e.data && e.data.size > 0) _audioChunks.push(e.data);
+            };
+
+            _mediaRecorder.onstop = async () => {
+                clearInterval(_recordTimer);
+                if (_recordStream) {
+                    _recordStream.getTracks().forEach(t => t.stop());
+                    _recordStream = null;
+                }
+                voiceBtn.classList.remove('recording');
+
+                if (!_audioChunks.length) {
+                    voiceBtn.textContent = '🎙️ 눌러서 말로 입력하기 (녹음 → 자동 정리)';
+                    st.style.color = '#DC2626';
+                    st.textContent = '녹음된 음성이 없습니다. 다시 말씀해 주세요.';
+                    return;
+                }
+
+                const blob = new Blob(_audioChunks, { type: _mediaRecorder.mimeType || mimeType || 'audio/webm' });
+                await _sendAudioToAi(blob);
+            };
+
+            _recordSec = 0;
+            _mediaRecorder.start();
+            voiceBtn.classList.add('recording');
+            voiceBtn.textContent = '⏹ 말하기 완료 (00:00) — 눌러서 AI 정리';
+            st.style.color = '#DC2626';
+            st.textContent = '🔴 녹음 중... 언제 / 어디가 이상 / 어떻게 조치 / 몇 시간만 편하게 말씀하세요!';
+
+            _recordTimer = setInterval(() => {
+                _recordSec++;
+                const mm = String(Math.floor(_recordSec / 60)).padStart(2, '0');
+                const ss = String(_recordSec % 60).padStart(2, '0');
+                voiceBtn.textContent = `⏹ 말하기 완료 (${mm}:${ss}) — 눌러서 AI 정리`;
+                if (_recordSec >= 60 && _mediaRecorder && _mediaRecorder.state === 'recording') {
+                    _mediaRecorder.stop();
+                }
+            }, 1000);
+        }
+
+        async function _sendAudioToAi(blob) {
+            const voiceBtn = document.getElementById('btn_voice_rec');
+            const runBtn = document.getElementById('btn_ai_run');
+            const st = document.getElementById('ai_status');
+            const memo = document.getElementById('ai_input').value.trim();
+
+            voiceBtn.disabled = true;
+            runBtn.disabled = true;
+            voiceBtn.textContent = '🤖 음성 인식 + 정비 용어 정리 중...';
+            st.style.color = '#0369A1';
+            st.textContent = 'Gemini AI가 음성을 듣고 정비이력으로 정리하고 있습니다...';
+
+            const { promptText, todayStr, yesterdayStr, twoDaysAgoStr } = _buildMaintPrompt(memo, true);
+            let parsed = null;
+            let lastErr = '';
+
+            try {
+                const audioBase64 = await _blobToBase64(blob);
+                const resp = await fetch(PROXY_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        prompt: promptText,
+                        audioBase64,
+                        audioMimeType: blob.type || 'audio/webm'
+                    })
+                });
+                const resJson = await resp.json().catch(() => ({}));
+                if (resp.ok && resJson && resJson.ok && resJson.data) {
+                    parsed = resJson.data;
+                } else {
+                    lastErr = resJson?.error || `HTTP ${resp.status}`;
+                }
+            } catch (err) {
+                lastErr = String(err);
+            }
+
+            voiceBtn.disabled = false;
+            runBtn.disabled = false;
+            voiceBtn.textContent = '🎙️ 눌러서 말로 입력하기 (녹음 → 자동 정리)';
+
+            if (!parsed) {
+                st.style.color = '#DC2626';
+                st.textContent = `❌ 음성 분석 실패 (${lastErr}) — 키보드 마이크(🎤)로 입력 후 [AI로 다듬어 채우기]를 이용해 주세요.`;
+                return;
+            }
+
+            _applyAiParsedResult(parsed, memo, { todayStr, yesterdayStr, twoDaysAgoStr });
+            st.style.color = '#15803D';
+            st.textContent = '✅ 음성을 인식해 정비이력을 자동 입력했습니다! 아래 내용 확인 후 전송하세요.';
+        }
+
+        async function runAiMaintenance() {
+            const raw = document.getElementById('ai_input').value.trim();
+            const st = document.getElementById('ai_status');
+            const btn = document.getElementById('btn_ai_run');
+            if (!raw) {
+                st.style.color = '#DC2626';
+                st.textContent = '먼저 작업 내용을 말하거나 입력해 주세요!';
+                return;
+            }
+
+            const { promptText, todayStr, yesterdayStr, twoDaysAgoStr } = _buildMaintPrompt(raw, false);
 
             btn.disabled = true;
             btn.textContent = '🤖 AI가 다듬는 중...';
@@ -820,40 +1089,7 @@ ${raw}
                 return;
             }
 
-            if (parsed.order_id && /^\d{7}$/.test(String(parsed.order_id))) {
-                document.getElementById('order_id').value = String(parsed.order_id);
-                onOrderIdInput();
-            }
-            // 상대 날짜 안전 보정 (경량 모델이 간혹 어제/그저께 계산을 놓칠 때 100% 보정)
-            let sDate = parsed.s_date || todayStr;
-            let eDate = parsed.e_date || todayStr;
-            if (/어제/.test(raw) && sDate === todayStr) sDate = yesterdayStr;
-            if (/그저께|그제|이틀\s*전/.test(raw) && sDate === todayStr) sDate = twoDaysAgoStr;
-            if (/어제/.test(raw) && !/오늘/.test(raw) && eDate === todayStr) eDate = yesterdayStr;
-            if (/오늘/.test(raw)) eDate = todayStr;
-
-            if (sDate) setDateInputValue(document.getElementById('s_date'), sDate);
-            if (eDate) setDateInputValue(document.getElementById('e_date'), eDate);
-            if (parsed.work_status && ['정상작업', '오더취소', '재작업'].includes(parsed.work_status)) {
-                document.getElementById('work_status').value = parsed.work_status;
-                toggleCancelReason();
-            }
-            if (parsed.cancel_reason) document.getElementById('cancel_reason').value = parsed.cancel_reason;
-            if (parsed.phenom) document.getElementById('phenom').value = parsed.phenom;
-            if (parsed.problem) document.getElementById('problem').value = parsed.problem;
-            if (parsed.work_detail) document.getElementById('work_detail').value = parsed.work_detail;
-            if (parsed.cause) document.getElementById('cause').value = parsed.cause;
-            if (parsed.work_time !== undefined && String(parsed.work_time).trim() !== '') {
-                document.getElementById('work_time').value = String(parsed.work_time).replace(/[^\d.]/g, '');
-            }
-            const detectedPart = ['계기', '기계', '배관', '전기', '기타'].includes(parsed.part)
-                ? parsed.part
-                : (/계기|계장|트랜스미터|transmitter|분석기|센서|포지셔너|positioner|plc|dcs|레벨계|압력계|온도계|유량계/i.test(raw) ? '계기' : '');
-            if (detectedPart) {
-                document.getElementById('part_type').value = detectedPart;
-                applyPartApprovalRoute();
-            }
-
+            _applyAiParsedResult(parsed, raw, { todayStr, yesterdayStr, twoDaysAgoStr });
             st.style.color = '#15803D';
             st.textContent = '✅ AI가 정비이력을 다듬어 자동 입력했습니다! 아래 내용 확인 후 전송하세요.';
         }
