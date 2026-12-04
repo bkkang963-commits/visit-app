@@ -84,6 +84,27 @@
             background: #E2E8F0; color: #334155; border-radius: 8px;
         }
         .ai-status { font-size: 12px; font-weight: 700; margin-top: 6px; min-height: 16px; }
+        .label-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .label-row label { margin-bottom: 0; }
+        .btn-plus-one {
+            width: auto; margin: 0; padding: 3px 10px; font-size: 13px; font-weight: 800;
+            background: #FFF1E6; color: var(--hw-orange); border: 1px solid #FDBA74;
+            border-radius: 6px; cursor: pointer; line-height: 1.2;
+        }
+        .btn-plus-one:active { opacity: 0.7; }
+        .extra-slot {
+            display: none; margin-top: 10px; padding-top: 10px;
+            border-top: 1px dashed #E5E7EB;
+        }
+        .extra-slot.open { display: block; }
+        .extra-slot-head {
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;
+        }
+        .extra-slot-label { font-size: 12px; font-weight: 700; color: #64748B; }
+        .btn-remove-slot {
+            width: auto; margin: 0; padding: 2px 7px; font-size: 11px; font-weight: 700;
+            background: #FEE2E2; color: #DC2626; border: none; border-radius: 4px; cursor: pointer;
+        }
 
         /* 정비오더 조회 UI */
         .wo-label-row {
@@ -281,26 +302,53 @@
         </div>
 
         <div class="form-group">
-            <label>작성자</label>
+            <label>작성자 (결재자1)</label>
             <input type="text" id="approver1" placeholder="성함을 입력하세요.">
         </div>
 
         <div class="form-group">
-            <label>결재자</label>
+            <div class="label-row">
+                <label>결재자 (결재자2)</label>
+                <button type="button" class="btn-plus-one" id="btn_add_approver3" onclick="toggleExtraSlot('approver3', true)">+ 추가</button>
+            </div>
             <input type="text" id="approver2" placeholder="결재자 성함을 입력하세요.">
-        </div>
-        <div class="form-group">
-            <label>차상위 결재자</label>
-            <input type="text" id="approver3" placeholder="차상위 결재자 성함 (선택).">
-        </div>
-        <div class="form-group">
-            <label>참조</label>
-            <input type="text" id="ref" placeholder="참조인 성함 (선택).">
+            <div class="extra-slot" id="slot_approver3">
+                <div class="extra-slot-head">
+                    <span class="extra-slot-label">차상위 결재자 (결재자3)</span>
+                    <button type="button" class="btn-remove-slot" onclick="toggleExtraSlot('approver3', false)">삭제</button>
+                </div>
+                <input type="text" id="approver3" placeholder="차상위 결재자 성함 (선택).">
+            </div>
         </div>
 
         <div class="form-group">
-            <label>수신</label>
+            <div class="label-row">
+                <label>참조 (참조1)</label>
+                <button type="button" class="btn-plus-one" id="btn_add_ref2" onclick="toggleExtraSlot('ref2', true)">+ 추가</button>
+            </div>
+            <input type="text" id="ref" placeholder="참조인 성함 (선택).">
+            <div class="extra-slot" id="slot_ref2">
+                <div class="extra-slot-head">
+                    <span class="extra-slot-label">참조 2</span>
+                    <button type="button" class="btn-remove-slot" onclick="toggleExtraSlot('ref2', false)">삭제</button>
+                </div>
+                <input type="text" id="ref2" placeholder="추가 참조인 성함 (선택).">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <div class="label-row">
+                <label>수신 (수신1)</label>
+                <button type="button" class="btn-plus-one" id="btn_add_receive2" onclick="toggleExtraSlot('receive2', true)">+ 추가</button>
+            </div>
             <input type="text" id="receive" placeholder="수신인 성함 (선택).">
+            <div class="extra-slot" id="slot_receive2">
+                <div class="extra-slot-head">
+                    <span class="extra-slot-label">수신 2</span>
+                    <button type="button" class="btn-remove-slot" onclick="toggleExtraSlot('receive2', false)">삭제</button>
+                </div>
+                <input type="text" id="receive2" placeholder="추가 수신인 성함 (선택).">
+            </div>
         </div>
 
         <button id="submit_btn">데이터 전송 (RPA용)</button>
@@ -433,11 +481,30 @@
             ref: '강병근'
         };
 
+        function toggleExtraSlot(fieldId, show) {
+            const slot = document.getElementById('slot_' + fieldId);
+            const btn = document.getElementById('btn_add_' + fieldId);
+            const inp = document.getElementById(fieldId);
+            if (!slot || !btn) return;
+            if (show) {
+                slot.classList.add('open');
+                btn.style.display = 'none';
+            } else {
+                slot.classList.remove('open');
+                btn.style.display = 'inline-block';
+                if (inp) {
+                    inp.value = '';
+                    localStorage.removeItem('hw_maint_' + fieldId);
+                }
+            }
+        }
+
         function applyPartApprovalRoute() {
             const part = document.getElementById('part_type').value;
             const badge = document.getElementById('part_route_badge');
             localStorage.setItem('hw_maint_part_type', part);
             if (part === '계기') {
+                toggleExtraSlot('approver3', true);
                 document.getElementById('approver2').value = INSTRUMENT_APPROVAL_ROUTE.approver2;
                 document.getElementById('approver3').value = INSTRUMENT_APPROVAL_ROUTE.approver3;
                 document.getElementById('ref').value = INSTRUMENT_APPROVAL_ROUTE.ref;
@@ -654,7 +721,7 @@
         }
 
         // 작성자/결재선 자동 기억 (localStorage)
-        const SAVE_IDS = ['approver1', 'approver2', 'approver3', 'ref', 'receive'];
+        const SAVE_IDS = ['approver1', 'approver2', 'approver3', 'ref', 'ref2', 'receive', 'receive2'];
         window.addEventListener('DOMContentLoaded', () => {
             loadWorkOrderDb();
             const today = _localDateOffset(0);
@@ -666,7 +733,12 @@
             if (!eEl.value) setDateInputValue(eEl, today);
             SAVE_IDS.forEach(id => {
                 const v = localStorage.getItem('hw_maint_' + id);
-                if (v) document.getElementById(id).value = v;
+                if (v) {
+                    document.getElementById(id).value = v;
+                    if (['approver3', 'ref2', 'receive2'].includes(id)) {
+                        toggleExtraSlot(id, true);
+                    }
+                }
                 document.getElementById(id).addEventListener('change', (e) => {
                     localStorage.setItem('hw_maint_' + id, e.target.value.trim());
                 });
@@ -823,7 +895,9 @@ ${raw}
                 approver2: document.getElementById('approver2').value,
                 approver3: document.getElementById('approver3').value,
                 ref: document.getElementById('ref').value,
-                receive: document.getElementById('receive').value
+                ref2: document.getElementById('ref2').value,
+                receive: document.getElementById('receive').value,
+                receive2: document.getElementById('receive2').value
             };
 
             if(data.order_id.length !== 7) { alert("정비오더 7자리를 입력해주세요."); return; }
