@@ -291,11 +291,11 @@
         <div class="form-group">
             <label>파트 구분</label>
             <select id="part_type" onchange="applyPartApprovalRoute()">
-                <option value="">선택 안함 (직접 입력)</option>
-                <option value="계기">계기파트 (전자결재경로 자동 지정)</option>
+                <option value="">선택 안함 (오더 입력 시 자동 확정)</option>
+                <option value="계기">계기파트</option>
+                <option value="전기">전기파트</option>
                 <option value="기계">기계파트</option>
                 <option value="배관">배관파트</option>
-                <option value="전기">전기파트</option>
                 <option value="기타">기타</option>
             </select>
             <div id="part_route_badge" style="font-size:12px; color:#15803D; font-weight:700; margin-top:6px; display:none;"></div>
@@ -475,10 +475,11 @@
         let WO_MAP = new Map();
         let woLoaded = false;
 
-        const INSTRUMENT_APPROVAL_ROUTE = {
-            approver2: '김대현',
-            approver3: '이영교',
-            ref: '강병근'
+        const PART_APPROVAL_ROUTES = {
+            '계기': { approver2: '김대현', approver3: '이영교', ref: '강병근', label: '결재: 김대현 / 차상위: 이영교 / 참조: 강병근' },
+            '전기': { approver2: '김대현', approver3: '이영교', ref: '',       label: '결재: 김대현 / 차상위: 이영교' },
+            '기계': { approver2: '김일동', approver3: '',       ref: '',       label: '결재: 김일동' },
+            '배관': { approver2: '노순택', approver3: '',       ref: '',       label: '결재: 노순택' }
         };
 
         function toggleExtraSlot(fieldId, show) {
@@ -492,26 +493,24 @@
             } else {
                 slot.classList.remove('open');
                 btn.style.display = 'inline-block';
-                if (inp) {
-                    inp.value = '';
-                    localStorage.removeItem('hw_maint_' + fieldId);
-                }
+                if (inp) inp.value = '';
             }
         }
 
         function applyPartApprovalRoute() {
             const part = document.getElementById('part_type').value;
             const badge = document.getElementById('part_route_badge');
-            localStorage.setItem('hw_maint_part_type', part);
-            if (part === '계기') {
-                toggleExtraSlot('approver3', true);
-                document.getElementById('approver2').value = INSTRUMENT_APPROVAL_ROUTE.approver2;
-                document.getElementById('approver3').value = INSTRUMENT_APPROVAL_ROUTE.approver3;
-                document.getElementById('ref').value = INSTRUMENT_APPROVAL_ROUTE.ref;
-                localStorage.setItem('hw_maint_approver2', INSTRUMENT_APPROVAL_ROUTE.approver2);
-                localStorage.setItem('hw_maint_approver3', INSTRUMENT_APPROVAL_ROUTE.approver3);
-                localStorage.setItem('hw_maint_ref', INSTRUMENT_APPROVAL_ROUTE.ref);
-                badge.textContent = '✅ 계기파트 결재경로 자동 적용 (결재: 김대현 / 차상위: 이영교 / 참조: 강병근)';
+            const route = PART_APPROVAL_ROUTES[part];
+            if (route) {
+                document.getElementById('approver2').value = route.approver2;
+                if (route.approver3) {
+                    toggleExtraSlot('approver3', true);
+                    document.getElementById('approver3').value = route.approver3;
+                } else {
+                    toggleExtraSlot('approver3', false);
+                }
+                document.getElementById('ref').value = route.ref;
+                badge.textContent = `✅ ${part}파트 결재경로 자동 적용 (${route.label})`;
                 badge.style.display = 'block';
             } else {
                 badge.textContent = '';
@@ -642,16 +641,16 @@
             `;
             card.style.display = 'block';
 
-            // 계기파트 정비오더면 파트 구분 및 전자결재경로 자동 지정
+            // 정비오더 파트 확정 시 파트 구분 및 전자결재경로 자동 지정
             if (o.part) {
                 const partSel = document.getElementById('part_type');
-                if (String(o.part).includes('계기')) {
-                    partSel.value = '계기';
-                    applyPartApprovalRoute();
-                } else if (['기계', '배관', '전기', '기타'].includes(o.part)) {
-                    partSel.value = o.part;
-                    applyPartApprovalRoute();
-                }
+                const pStr = String(o.part);
+                if (pStr.includes('계기')) partSel.value = '계기';
+                else if (pStr.includes('전기')) partSel.value = '전기';
+                else if (pStr.includes('기계')) partSel.value = '기계';
+                else if (pStr.includes('배관')) partSel.value = '배관';
+                else partSel.value = '기타';
+                applyPartApprovalRoute();
             }
         }
 
@@ -720,8 +719,7 @@
             }).join('');
         }
 
-        // 작성자/결재선 자동 기억 (localStorage)
-        const SAVE_IDS = ['approver1', 'approver2', 'approver3', 'ref', 'ref2', 'receive', 'receive2'];
+        // 초기 로드 시 작성자만 기억, 파트·결재선은 공란으로 시작 (오더 입력으로 파트 확정 시 자동 적용)
         window.addEventListener('DOMContentLoaded', () => {
             loadWorkOrderDb();
             const today = _localDateOffset(0);
@@ -731,23 +729,12 @@
             bindDateInput(eEl);
             if (!sEl.value) setDateInputValue(sEl, today);
             if (!eEl.value) setDateInputValue(eEl, today);
-            SAVE_IDS.forEach(id => {
-                const v = localStorage.getItem('hw_maint_' + id);
-                if (v) {
-                    document.getElementById(id).value = v;
-                    if (['approver3', 'ref2', 'receive2'].includes(id)) {
-                        toggleExtraSlot(id, true);
-                    }
-                }
-                document.getElementById(id).addEventListener('change', (e) => {
-                    localStorage.setItem('hw_maint_' + id, e.target.value.trim());
-                });
+
+            const savedWriter = localStorage.getItem('hw_maint_approver1');
+            if (savedWriter) document.getElementById('approver1').value = savedWriter;
+            document.getElementById('approver1').addEventListener('change', (e) => {
+                localStorage.setItem('hw_maint_approver1', e.target.value.trim());
             });
-            const savedPart = localStorage.getItem('hw_maint_part_type');
-            if (savedPart) {
-                document.getElementById('part_type').value = savedPart;
-                if (savedPart === '계기') applyPartApprovalRoute();
-            }
         });
 
         function clearAiInput() {
