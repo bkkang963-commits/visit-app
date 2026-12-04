@@ -268,6 +268,19 @@
         <hr style="border: 0; border-top: 1px dashed #ccc; margin: 20px 0;">
 
         <div class="form-group">
+            <label>파트 구분</label>
+            <select id="part_type" onchange="applyPartApprovalRoute()">
+                <option value="">선택 안함 (직접 입력)</option>
+                <option value="계기">계기파트 (전자결재경로 자동 지정)</option>
+                <option value="기계">기계파트</option>
+                <option value="배관">배관파트</option>
+                <option value="전기">전기파트</option>
+                <option value="기타">기타</option>
+            </select>
+            <div id="part_route_badge" style="font-size:12px; color:#15803D; font-weight:700; margin-top:6px; display:none;"></div>
+        </div>
+
+        <div class="form-group">
             <label>작성자</label>
             <input type="text" id="approver1" placeholder="성함을 입력하세요.">
         </div>
@@ -414,6 +427,31 @@
         let WO_MAP = new Map();
         let woLoaded = false;
 
+        const INSTRUMENT_APPROVAL_ROUTE = {
+            approver2: '김대현',
+            approver3: '이영교',
+            ref: '강병근'
+        };
+
+        function applyPartApprovalRoute() {
+            const part = document.getElementById('part_type').value;
+            const badge = document.getElementById('part_route_badge');
+            localStorage.setItem('hw_maint_part_type', part);
+            if (part === '계기') {
+                document.getElementById('approver2').value = INSTRUMENT_APPROVAL_ROUTE.approver2;
+                document.getElementById('approver3').value = INSTRUMENT_APPROVAL_ROUTE.approver3;
+                document.getElementById('ref').value = INSTRUMENT_APPROVAL_ROUTE.ref;
+                localStorage.setItem('hw_maint_approver2', INSTRUMENT_APPROVAL_ROUTE.approver2);
+                localStorage.setItem('hw_maint_approver3', INSTRUMENT_APPROVAL_ROUTE.approver3);
+                localStorage.setItem('hw_maint_ref', INSTRUMENT_APPROVAL_ROUTE.ref);
+                badge.textContent = '✅ 계기파트 결재경로 자동 적용 (결재: 김대현 / 차상위: 이영교 / 참조: 강병근)';
+                badge.style.display = 'block';
+            } else {
+                badge.textContent = '';
+                badge.style.display = 'none';
+            }
+        }
+
         function escHtml(str) {
             return String(str || '')
                 .replace(/&/g, '&amp;')
@@ -536,6 +574,18 @@
                 <div class="wo-sub">계획일: ${escHtml(period)}${o.type ? ` · ${escHtml(o.type)}` : ''}</div>
             `;
             card.style.display = 'block';
+
+            // 계기파트 정비오더면 파트 구분 및 전자결재경로 자동 지정
+            if (o.part) {
+                const partSel = document.getElementById('part_type');
+                if (String(o.part).includes('계기')) {
+                    partSel.value = '계기';
+                    applyPartApprovalRoute();
+                } else if (['기계', '배관', '전기', '기타'].includes(o.part)) {
+                    partSel.value = o.part;
+                    applyPartApprovalRoute();
+                }
+            }
         }
 
         function onOrderIdInput() {
@@ -621,6 +671,11 @@
                     localStorage.setItem('hw_maint_' + id, e.target.value.trim());
                 });
             });
+            const savedPart = localStorage.getItem('hw_maint_part_type');
+            if (savedPart) {
+                document.getElementById('part_type').value = savedPart;
+                if (savedPart === '계기') applyPartApprovalRoute();
+            }
         });
 
         function clearAiInput() {
@@ -665,12 +720,13 @@
 6. work_status: 반드시 "정상작업", "오더취소", "재작업" 중 1개 선택.
 7. order_id: 7자리 오더번호가 언급된 경우만 숫자 7자리 입력, 없으면 "".
 8. work_time: 작업시간이 언급된 경우 숫자만(예: "2"), 없으면 "".
+9. part: 계기/트랜스미터/센서/분석기/계장/포지셔너/PLC/DCS/레벨·압력·온도·유량계 관련이면 "계기", 기계면 "기계", 배관이면 "배관", 전기면 "전기", 불명확하면 "".
 
 [사용자 입력]
 ${raw}
 
 [출력 JSON]
-{"order_id":"","s_date":"${todayStr}","e_date":"${todayStr}","work_status":"정상작업","cancel_reason":"","phenom":"","problem":"","work_detail":"","cause":"","work_time":""}`;
+{"order_id":"","part":"","s_date":"${todayStr}","e_date":"${todayStr}","work_status":"정상작업","cancel_reason":"","phenom":"","problem":"","work_detail":"","cause":"","work_time":""}`;
 
             btn.disabled = true;
             btn.textContent = '🤖 AI가 다듬는 중...';
@@ -731,6 +787,13 @@ ${raw}
             if (parsed.work_time !== undefined && String(parsed.work_time).trim() !== '') {
                 document.getElementById('work_time').value = String(parsed.work_time).replace(/[^\d.]/g, '');
             }
+            const detectedPart = ['계기', '기계', '배관', '전기', '기타'].includes(parsed.part)
+                ? parsed.part
+                : (/계기|계장|트랜스미터|transmitter|분석기|센서|포지셔너|positioner|plc|dcs|레벨계|압력계|온도계|유량계/i.test(raw) ? '계기' : '');
+            if (detectedPart) {
+                document.getElementById('part_type').value = detectedPart;
+                applyPartApprovalRoute();
+            }
 
             st.style.color = '#15803D';
             st.textContent = '✅ AI가 정비이력을 다듬어 자동 입력했습니다! 아래 내용 확인 후 전송하세요.';
@@ -745,6 +808,7 @@ ${raw}
 
             const data = {
                 type: "정비이력",
+                part: document.getElementById('part_type').value,
                 order_id: document.getElementById('order_id').value,
                 s_date: sDateNorm,
                 e_date: eDateNorm,
