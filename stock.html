@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>한화임팩트 울산공장 자재 재고 조회</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --hw-orange: #FF6600;
+            --hw-orange-light: #FFF5EE;
+            --hw-orange-border: #FFD2B2;
+            --hw-dark: #1E293B;
+            --hw-gray: #64748B;
+            --hw-bg: #F4F5F7;
+            --hw-white: #FFFFFF;
+            --hw-green: #16A34A;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--hw-bg);
+            color: var(--hw-dark);
+            margin: 0;
+            padding: 18px;
+            line-height: 1.5;
+        }
+        .container { max-width: 500px; margin: 0 auto; }
+        .header { text-align: center; margin-bottom: 20px; padding-top: 6px; }
+        h3 { color: var(--hw-orange); font-size: 22px; margin: 0; font-weight: 800; letter-spacing: -0.5px; }
+        .subtitle { font-size: 13px; color: var(--hw-gray); margin-top: 4px; font-weight: 600; }
+
+        .card {
+            background: var(--hw-white);
+            border-radius: 12px;
+            padding: 18px;
+            margin-bottom: 14px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            border-left: 4px solid var(--hw-orange);
+        }
+        .card.neutral { border-left: 4px solid #CBD5E1; }
+        label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 8px; color: var(--hw-dark); }
+        .sub-label { font-size: 11px; color: var(--hw-gray); font-weight: 500; display: block; margin-top: 3px; }
+
+        .search-input {
+            width: 100%;
+            font-size: 17px;
+            padding: 12px 14px;
+            border: 1.5px solid #CBD5E1;
+            border-radius: 8px;
+            outline: none;
+            color: var(--hw-dark);
+            background: #F8FAFC;
+            transition: border-color 0.2s, background 0.2s;
+        }
+        .search-input:focus {
+            border-color: var(--hw-orange);
+            background: #FFFFFF;
+        }
+
+        .toggle-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        .toggle-btn {
+            flex: 1;
+            padding: 10px 8px;
+            border-radius: 8px;
+            border: 1.5px solid #E2E8F0;
+            background: #FFFFFF;
+            color: var(--hw-gray);
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .toggle-btn.active {
+            border-color: var(--hw-orange);
+            background: var(--hw-orange-light);
+            color: var(--hw-orange);
+        }
+        .toggle-btn.active-green {
+            border-color: var(--hw-green);
+            background: #F0FDF4;
+            color: #15803D;
+        }
+
+        .chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            margin-top: 8px;
+        }
+        .chip {
+            padding: 7px 12px;
+            border-radius: 18px;
+            border: 1px solid #E2E8F0;
+            background: #F8FAFC;
+            color: #334155;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .chip:active { background: var(--hw-orange-light); border-color: var(--hw-orange); color: var(--hw-orange); }
+        .chip.plant.selected {
+            background: #1E293B;
+            color: #FFFFFF;
+            border-color: #1E293B;
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 16px;
+            background: var(--hw-orange);
+            color: #FFFFFF;
+            border: none;
+            border-radius: 10px;
+            font-size: 17px;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(255, 102, 0, 0.25);
+            margin-top: 6px;
+        }
+        .btn-primary:active { background: #E65C00; transform: scale(0.99); }
+
+        .btn-secondary {
+            width: 100%;
+            padding: 13px;
+            background: #FFFFFF;
+            color: #334155;
+            border: 1.5px solid #CBD5E1;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 10px;
+            margin-bottom: 24px;
+        }
+        .btn-secondary:active { background: #F1F5F9; }
+
+        .recent-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .btn-clear-recent {
+            background: none;
+            border: none;
+            color: #94A3B8;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h3>한화임팩트 울산공장</h3>
+            <div class="subtitle">📦 현장 자재번호 · 재고 즉시 조회</div>
+        </div>
+
+        <div class="card">
+            <label for="query_input">
+                자재번호 / 품명 / 규격 입력
+                <span class="sub-label">여러 키워드를 띄어쓰기로 조합할 수 있습니다 (예: 6308 베어링, 102345, 메카니컬 씰)</span>
+            </label>
+            <input type="text" id="query_input" class="search-input" placeholder="예: 102345 또는 베어링 6308" autocomplete="off" autofocus>
+
+            <div class="toggle-row">
+                <button type="button" id="btn_mode_all" class="toggle-btn active" onclick="setStockMode(false)">📋 전체 품목 조회</button>
+                <button type="button" id="btn_mode_in" class="toggle-btn" onclick="setStockMode(true)">🟢 재고 있음만</button>
+            </div>
+        </div>
+
+        <div class="card neutral">
+            <label>공장/창고 필터 <span class="sub-label">선택 시 검색어에 자동 포함됩니다 (선택사항)</span></label>
+            <div class="chips" id="plant_chips">
+                <button type="button" class="chip plant selected" data-plant="">전체</button>
+                <button type="button" class="chip plant" data-plant="1공장">1공장</button>
+                <button type="button" class="chip plant" data-plant="2공장">2공장</button>
+                <button type="button" class="chip plant" data-plant="3공장">3공장</button>
+            </div>
+
+            <label style="margin-top: 14px;">자주 찾는 품목 빠른 입력</label>
+            <div class="chips">
+                <button type="button" class="chip" onclick="appendKeyword('베어링')">베어링</button>
+                <button type="button" class="chip" onclick="appendKeyword('BEARING')">BEARING</button>
+                <button type="button" class="chip" onclick="appendKeyword('씰')">메카니컬 씰</button>
+                <button type="button" class="chip" onclick="appendKeyword('밸브')">밸브</button>
+                <button type="button" class="chip" onclick="appendKeyword('센서')">센서</button>
+                <button type="button" class="chip" onclick="appendKeyword('트랜스미터')">트랜스미터</button>
+                <button type="button" class="chip" onclick="appendKeyword('필터')">필터</button>
+                <button type="button" class="chip" onclick="appendKeyword('개스킷')">개스킷</button>
+                <button type="button" class="chip" onclick="appendKeyword('오링')">O-RING</button>
+            </div>
+        </div>
+
+        <div class="card neutral" id="recent_card" style="display:none;">
+            <div class="recent-header">
+                <label style="margin-bottom:0;">🕘 최근 조회한 자재</label>
+                <button type="button" class="btn-clear-recent" onclick="clearRecent()">기록 지우기</button>
+            </div>
+            <div class="chips" id="recent_chips" style="margin-top: 10px;"></div>
+        </div>
+
+        <button type="button" class="btn-primary" id="submit_btn" onclick="submitStockQuery()">🔍 자재 재고 조회하기</button>
+        <button type="button" class="btn-secondary" onclick="submitStockStatus()">📊 현재 재고 DB 동기화 현황 보기</button>
+    </div>
+
+    <script>
+        const tg = window.Telegram?.WebApp;
+        if (tg) {
+            tg.expand();
+            tg.ready();
+        }
+
+        const RECENT_KEY = 'hw_stock_recent_v1';
+        let onlyInStock = false;
+        let selectedPlant = '';
+
+        function setStockMode(inStockOnly) {
+            onlyInStock = !!inStockOnly;
+            const bAll = document.getElementById('btn_mode_all');
+            const bIn = document.getElementById('btn_mode_in');
+            bAll.className = 'toggle-btn' + (!onlyInStock ? ' active' : '');
+            bIn.className = 'toggle-btn' + (onlyInStock ? ' active-green' : '');
+        }
+
+        document.querySelectorAll('.chip.plant').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.chip.plant').forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                selectedPlant = btn.dataset.plant || '';
+            });
+        });
+
+        function appendKeyword(kw) {
+            const inp = document.getElementById('query_input');
+            const cur = inp.value.trim();
+            if (!cur) {
+                inp.value = kw;
+            } else if (!cur.toLowerCase().includes(kw.toLowerCase())) {
+                inp.value = cur + ' ' + kw;
+            }
+            inp.focus();
+        }
+
+        function loadRecent() {
+            try {
+                const raw = localStorage.getItem(RECENT_KEY);
+                const arr = raw ? JSON.parse(raw) : [];
+                return Array.isArray(arr) ? arr : [];
+            } catch (e) { return []; }
+        }
+
+        function saveRecent(q) {
+            try {
+                let arr = loadRecent().filter(x => x !== q);
+                arr.unshift(q);
+                localStorage.setItem(RECENT_KEY, JSON.stringify(arr.slice(0, 6)));
+            } catch (e) {}
+        }
+
+        function renderRecent() {
+            const arr = loadRecent();
+            const card = document.getElementById('recent_card');
+            const box = document.getElementById('recent_chips');
+            if (!arr.length) {
+                card.style.display = 'none';
+                return;
+            }
+            card.style.display = 'block';
+            box.innerHTML = '';
+            arr.forEach(q => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'chip';
+                b.textContent = q;
+                b.onclick = () => {
+                    document.getElementById('query_input').value = q;
+                    submitStockQuery();
+                };
+                box.appendChild(b);
+            });
+        }
+
+        function clearRecent() {
+            try { localStorage.removeItem(RECENT_KEY); } catch (e) {}
+            renderRecent();
+        }
+
+        function sendPayload(payload) {
+            if (tg) {
+                tg.sendData(JSON.stringify(payload));
+            } else {
+                console.log('전송 데이터:', payload);
+                alert('텔레그램 환경이 아닙니다. 전송 데이터:\n' + JSON.stringify(payload, null, 2));
+            }
+        }
+
+        function submitStockQuery() {
+            const rawQ = document.getElementById('query_input').value.trim();
+            if (!rawQ) {
+                alert('자재번호, 품명 또는 규격을 입력해주세요.');
+                document.getElementById('query_input').focus();
+                return;
+            }
+            saveRecent(rawQ);
+            const finalQ = (selectedPlant && !rawQ.includes(selectedPlant))
+                ? `${selectedPlant} ${rawQ}`
+                : rawQ;
+            sendPayload({
+                type: '자재재고조회',
+                query: finalQ,
+                only_in_stock: onlyInStock
+            });
+        }
+
+        function submitStockStatus() {
+            sendPayload({ type: '자재재고현황' });
+        }
+
+        document.getElementById('query_input').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                submitStockQuery();
+            }
+        });
+
+        renderRecent();
+    </script>
+</body>
+</html>

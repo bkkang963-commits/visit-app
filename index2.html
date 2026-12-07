@@ -175,6 +175,40 @@
             border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;
         }
         .parse-msg { font-size: 12px; font-weight: 700; margin-top: 6px; min-height: 16px; }
+        .alias-box {
+            display: none;
+            background: #EFF6FF;
+            border: 1.5px solid #3B82F6;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 18px;
+        }
+        .alias-box.active { display: block; }
+        .alias-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+        .alias-chip {
+            padding: 9px 14px;
+            border-radius: 20px;
+            border: 1.5px solid #93C5FD;
+            background: #FFFFFF;
+            color: #1E3A8A;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .alias-chip.selected {
+            background: #2563EB;
+            border-color: #1D4ED8;
+            color: #FFFFFF;
+            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+        }
+        .alias-note {
+            font-size: 11px;
+            color: #1E40AF;
+            margin-top: 8px;
+            line-height: 1.45;
+        }
+        .alias-hidden { display: none !important; }
     </style>
 </head>
 <body>
@@ -184,8 +218,25 @@
             <div style="font-size: 14px; color: #555; margin-top: 5px; font-weight: 600;">공사 출입 신청 시스템</div>
         </div>
 
+        <!-- 0-0. 울산공장 통합봇 전용: 협력사 별칭(프리셋) 선택 (개인정보 사외반출 Zero-PII) -->
+        <div class="alias-box" id="alias_box">
+            <label style="color: #1D4ED8; font-size: 14px; margin-bottom: 4px;">
+                ⚡ 자주 출입하는 협력사 별칭 선택 <span style="font-size:11px; color:#2563EB; font-weight:600;">(울산공장 통합봇 전용 · Zero-PII)</span>
+            </label>
+            <div class="alias-chips" id="alias_chips">
+                <button type="button" class="alias-chip" data-alias="SK가스월간점검">SK가스월간점검 (3명)</button>
+                <button type="button" class="alias-chip" data-alias="밸콘">밸콘 (1명)</button>
+            </div>
+            <div style="margin-top: 10px;">
+                <input type="text" id="custom_aliases" placeholder="추가 별칭 직접 입력 (쉼표 구분, 선택사항)" style="background:#fff; padding:8px 10px; border:1px solid #BFDBFE; border-radius:6px; font-size:13px;">
+            </div>
+            <div class="alias-note" id="alias_status_note">
+                🔒 별칭 선택 시 실명·생년월일·연락처 입력 없이 사내 로컬 명단(contractor_roster.xlsx)으로 자동 치환됩니다.
+            </div>
+        </div>
+
         <!-- 0. 카톡/문자 복붙 AI 자동 채우기 (전화번호·생년월일 가명화 후 AI 파싱 · 기기 내 원본 복원) -->
-        <div class="paste-box">
+        <div class="paste-box" id="paste_box_wrap">
             <label style="color: var(--hw-orange); font-size: 14px; margin-bottom: 6px;">🤖 단톡방/문자 복붙 → AI 자동 채우기 <span style="font-size:11px; color:#64748b; font-weight:600;">(전화번호·생년월일 가명화 보호)</span></label>
             <textarea id="raw_paste" placeholder="업체명, 공사명, 교육일/공사기간, 작업자 명단(이름/생년월일/연락처)을 그대로 복사해 붙여넣고 [AI 자동 채우기]를 누르세요!"></textarea>
             <div class="paste-btns">
@@ -196,9 +247,15 @@
         </div>
 
         <!-- 1. 공통 공사 정보 -->
-        <div class="form-group">
+        <div class="form-group" id="company_group">
             <label>소속 업체명</label>
             <input type="text" id="company" placeholder="예: 한화건설">
+        </div>
+
+        <div class="form-group alias-hidden" id="alias_dest_group">
+            <label>방문/공정 지역 <span class="sub-label">별칭 출입신청 시 공정지역 및 세부위치 (선택)</span></label>
+            <input type="text" id="alias_destination" value="공정지역" placeholder="예: 공정지역">
+            <input type="text" id="alias_destination_detail" placeholder="세부위치 (예: 2공장 PA-301)" style="margin-top: 8px;">
         </div>
 
         <div class="form-group">
@@ -245,6 +302,7 @@
         </div>
 
         <!-- 2. 기본 작업자 (신청자 본인) 인적사항 -->
+        <div id="manual_workers_section">
         <div class="section-header">
             <span class="section-title">작업자 인적사항</span>
             <span class="badge-count" id="worker_badge">총 1명</span>
@@ -275,6 +333,7 @@
         <div id="additional_workers"></div>
 
         <button type="button" class="btn-add" onclick="addWorkerCard()">+ 동행 작업자 추가하기</button>
+        </div>
         <button id="submit_btn">신청서 제출하기</button>
     </div>
 
@@ -870,6 +929,64 @@ ${maskedText}
                 : `✅ 로컬 자동 채우기 완료! (작업자 ${people.length}명 · 기기 내 안전 처리)`;
         }
 
+        // 울산공장 통합봇(?bot=ulsan) 전용 별칭 프리셋 분기
+        const _urlParams = new URLSearchParams(window.location.search);
+        const IS_ULSAN_BOT = (_urlParams.get('bot') || '').toLowerCase() === 'ulsan';
+        const _selectedAliases = new Set();
+
+        function _getActiveAliases() {
+            const list = Array.from(_selectedAliases);
+            const customInput = document.getElementById('custom_aliases');
+            if (customInput && customInput.value.trim()) {
+                customInput.value.split(',').forEach(s => {
+                    const t = s.trim();
+                    if (t && !list.includes(t)) list.push(t);
+                });
+            }
+            return list;
+        }
+
+        function _syncAliasUi() {
+            const active = _getActiveAliases();
+            const isAliasMode = IS_ULSAN_BOT && active.length > 0;
+            const manualSec = document.getElementById('manual_workers_section');
+            const companyGrp = document.getElementById('company_group');
+            const destGrp = document.getElementById('alias_dest_group');
+            const pasteWrap = document.getElementById('paste_box_wrap');
+            const noteEl = document.getElementById('alias_status_note');
+
+            if (manualSec) manualSec.classList.toggle('alias-hidden', isAliasMode);
+            if (companyGrp) companyGrp.classList.toggle('alias-hidden', isAliasMode);
+            if (destGrp) destGrp.classList.toggle('alias-hidden', !isAliasMode);
+            if (pasteWrap) pasteWrap.classList.toggle('alias-hidden', isAliasMode);
+
+            if (noteEl) {
+                noteEl.textContent = isAliasMode
+                    ? `✅ 선택된 별칭: ${active.join(', ')} (사내 로컬 명단으로 자동 치환 · 개인정보 사외반출 없음)`
+                    : '🔒 별칭 선택 시 실명·생년월일·연락처 입력 없이 사내 로컬 명단(contractor_roster.xlsx)으로 자동 치환됩니다.';
+            }
+        }
+
+        if (IS_ULSAN_BOT) {
+            const aliasBox = document.getElementById('alias_box');
+            if (aliasBox) aliasBox.classList.add('active');
+            document.querySelectorAll('.alias-chip').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const a = btn.dataset.alias;
+                    if (_selectedAliases.has(a)) {
+                        _selectedAliases.delete(a);
+                        btn.classList.remove('selected');
+                    } else {
+                        _selectedAliases.add(a);
+                        btn.classList.add('selected');
+                    }
+                    _syncAliasUi();
+                });
+            });
+            const customInput = document.getElementById('custom_aliases');
+            if (customInput) customInput.addEventListener('input', _syncAliasUi);
+        }
+
         document.getElementById('submit_btn').addEventListener('click', () => {
             const defaultCompany = document.getElementById('company').value.trim();
             const reason = document.getElementById('reason').value.trim();
@@ -881,6 +998,46 @@ ${maskedText}
             const e_date = normalizeDateValue(eDateInput.value);
             const manager = document.getElementById('manager').value.trim();
             const approver = document.getElementById('approver').value.trim();
+
+            const activeAliases = IS_ULSAN_BOT ? _getActiveAliases() : [];
+            if (activeAliases.length > 0) {
+                if (!reason) { alert("공사(작업)명을 입력해주세요."); return; }
+                if (!edu_date) { alert("안전교육일(출입일)을 숫자 8자리로 올바르게 입력해주세요. (예: 20261130)"); eduDateInput.focus(); return; }
+                if (!s_date) { alert("공사 착수일을 숫자 8자리로 올바르게 입력해주세요. (예: 20261130)"); sDateInput.focus(); return; }
+                if (!e_date) { alert("공사 완료예정일을 숫자 8자리로 올바르게 입력해주세요. (예: 20261130)"); eDateInput.focus(); return; }
+                setDateInputValue(eduDateInput, edu_date);
+                setDateInputValue(sDateInput, s_date);
+                setDateInputValue(eDateInput, e_date);
+                if (!manager) { alert("담당자(접견자) 성함을 입력해주세요."); return; }
+
+                const dest = (document.getElementById('alias_destination')?.value || '공정지역').trim() || '공정지역';
+                const destDetail = (document.getElementById('alias_destination_detail')?.value || '').trim();
+                const aliasPayload = {
+                    type: "별칭공사출입",
+                    aliases: activeAliases,
+                    category: "공사",
+                    visit_date: edu_date,
+                    work_name: reason,
+                    start_date: s_date,
+                    end_date: e_date,
+                    destination: dest,
+                    destination_detail: destDetail,
+                    host: manager,
+                    approver1: approver,
+                    approver2: "",
+                    ref1: "",
+                    ref2: "",
+                    receiver1: "",
+                    receiver2: ""
+                };
+                if (tg) {
+                    tg.sendData(JSON.stringify(aliasPayload));
+                } else {
+                    console.log("별칭 전송 데이터:", aliasPayload);
+                    alert("텔레그램 환경이 아닙니다. 콘솔창에 별칭 데이터가 출력되었습니다.");
+                }
+                return;
+            }
 
             if (!defaultCompany) { alert("소속 업체명을 입력해주세요."); return; }
             if (!reason) { alert("공사(작업)명을 입력해주세요."); return; }
