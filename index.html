@@ -558,7 +558,7 @@
             }
 
             for (const line of lines) {
-                // 0) 엑셀 행 복사 포맷 (내방객 \t 출입일 \t 업체명 \t 성함 \t 생년월일 \t 폰중 \t 폰뒤 \t 인원구분 \t 행선지1 \t 행선지상세 \t 방문사유 ...)
+                // 0) 엑셀 행 복사 포맷 (탭/다중공백 및 단일공백 모두 지원)
                 const excelCols = line.split(/\t+|\s{2,}/).map(s => s.trim()).filter(Boolean);
                 if (excelCols.length >= 7 && excelCols[0] === '내방객' && _normDate(excelCols[1]) && /^\d{4}$/.test(excelCols[5]) && /^\d{4}$/.test(excelCols[6])) {
                     flushPerson();
@@ -577,6 +577,22 @@
                     if (excelCols[10] && excelCols[10] !== '-') res.reason = excelCols[10];
                     if (excelCols[13] && /^[가-힣]{2,4}$/.test(excelCols[13])) res.manager = excelCols[13];
                     else if (excelCols[14] && /^[가-힣]{2,4}$/.test(excelCols[14])) res.manager = excelCols[14];
+                    continue;
+                }
+                const mSingleExcel = line.match(/^내방객\s+(20\d{2}[.\-\/]\d{1,2}[.\-\/]\d{1,2})\s+(\S+)\s+([가-힣]{2,4})\s+(\d{6,8})\s+(\d{4})\s+(\d{4})(?:\s+(업무협의|현장점검|진단\/조사|면접))?(?:\s+(공정지역|비공정지역))?(?:\s+(.+))?$/);
+                if (mSingleExcel) {
+                    flushPerson();
+                    if (!res.s_date) res.s_date = _normDate(mSingleExcel[1]);
+                    if (!res.company) res.company = mSingleExcel[2];
+                    res.people.push({
+                        name: mSingleExcel[3],
+                        company: mSingleExcel[2],
+                        birth: _normBirth(mSingleExcel[4]) || mSingleExcel[4].replace(/\D/g, '').slice(0, 8),
+                        phone_f: mSingleExcel[5],
+                        phone_b: mSingleExcel[6]
+                    });
+                    if (mSingleExcel[7]) res.person_type = mSingleExcel[7];
+                    if (mSingleExcel[8]) res.dest1 = mSingleExcel[8];
                     continue;
                 }
 
