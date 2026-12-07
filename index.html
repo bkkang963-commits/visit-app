@@ -583,8 +583,13 @@
                 let m;
                 if ((m = line.match(/^(?:업체명?|회사명?|소속)\s*[:：\/]\s*(.+)$/))) { res.company = m[1].trim(); continue; }
                 if ((m = line.match(/^(?:출입일|방문일|방문일자|일시|날짜)\s*[:：\/]\s*(.+)$/))) { const d = _normDate(m[1]); if (d) res.s_date = d; continue; }
-                if ((m = line.match(/^(?:방문\s*사유|사유|목적|방문\s*목적|내용)\s*[:：\/]\s*(.+)$/))) { res.reason = m[1].trim(); continue; }
-                if ((m = line.match(/^(?:행선지|장소|위치|공장)\s*[:：\/]\s*(.+)$/))) { res.dest2 = m[1].trim(); continue; }
+                if ((m = line.match(/^(?:방문\s*사유|사유|목적|방문\s*목적|내용|안건|용무)\s*[:：\/]\s*(.+)$/))) { res.reason = m[1].trim(); continue; }
+                if ((m = line.match(/^(?:행선지\s*상세|행선지|방문\s*장소|장소|위치|공장)\s*[:：\/]\s*(.+)$/))) {
+                    const v = m[1].trim();
+                    if (v === '공정지역' || v === '비공정지역') res.dest1 = v;
+                    else res.dest2 = v;
+                    continue;
+                }
                 if ((m = line.match(/^(?:담당자|접견자|신청자)\s*[:：\/]\s*([가-힣]{2,4})/))) { res.manager = m[1].trim(); continue; }
 
                 // 3) 라벨형 1인 인적사항 (성함 / 생년월일 / 연락처)
@@ -608,14 +613,42 @@
             }
             flushPerson();
 
-            // 인원구분·행선지 자동 추론
+            // 인원구분·행선지·행선지상세·방문사유 자동 추론
             if (/현장|점검|확인/.test(raw)) res.person_type = '현장점검';
             else if (/진단|조사|측정|진동/.test(raw)) res.person_type = '진단/조사';
             else if (/면접/.test(raw)) res.person_type = '면접';
             else res.person_type = '업무협의';
 
-            if (/공정|PTA|1공장|2공장|3공장|현장|블로워|펌프/.test(res.dest2 + ' ' + res.reason)) res.dest1 = '공정지역';
-            else if (/본관|사무동|회의실|관리동|비공정/.test(res.dest2 + ' ' + res.reason)) res.dest1 = '비공정지역';
+            // 라벨이 없어도 본문에 장소 키워드가 있으면 행선지상세 자동 추출
+            if (!res.dest2) {
+                const locMatch = raw.match(/(공무동\s*회의실|본관\s*회의실|사무동\s*회의실|관리동\s*회의실|NO\.?\s*[1-3]\s*PTA|[1-3]\s*공장(?:\s*현장)?|공무동|정비동|사무동|본관|관리동|회의실|변전실|계기실|분석실|창고)/i);
+                if (locMatch) res.dest2 = locMatch[1].replace(/\s+/g, ' ').trim();
+            }
+
+            const locText = `${res.dest2} ${res.reason} ${raw}`;
+            if (!res.dest1) {
+                if (/공정지역|PTA|1\s*공장|2\s*공장|3\s*공장|현장|블로워|펌프|컴프|압축기|탱크|배관|변전실|계기실|분석실/i.test(locText)) {
+                    res.dest1 = '공정지역';
+                } else if (/비공정지역|공무동|본관|사무동|회의실|관리동|정비동|접견실|식당|면접/i.test(locText)) {
+                    res.dest1 = '비공정지역';
+                } else {
+                    res.dest1 = (res.person_type === '현장점검' || res.person_type === '진단/조사') ? '공정지역' : '비공정지역';
+                }
+            }
+
+            if (!res.dest2) {
+                res.dest2 = (res.dest1 === '공정지역') ? '공정 현장' : '공무동';
+            }
+
+            if (!res.reason) {
+                const reasonDefaults = {
+                    '업무협의': '업무 협의',
+                    '현장점검': '현장 점검',
+                    '진단/조사': '설비 진단/조사',
+                    '면접': '면접'
+                };
+                res.reason = reasonDefaults[res.person_type] || '업무 협의';
+            }
 
             // 본문에 결재자 리스트의 담당자 이름이 있으면 자동 매칭
             if (!res.manager) {
@@ -765,15 +798,17 @@
 1. 원문의 가명화된 생년월일(예: 19000101)과 가명화된 전화번호(예: 010-0000-0001)는 절대 숫자를 바꾸지 말고 각 사람에게 매칭된 값 그대로 출력하세요.
 2. s_date(출입일): YYYY-MM-DD 형식. 언급 없으면 "${todayStr}".
 3. person_type: 반드시 ["업무협의","현장점검","진단/조사","면접"] 중 1개 선택.
-4. dest1: 반드시 ["공정지역","비공정지역",""] 중 1개 선택 (PTA/1~3공장/현장/설비면 "공정지역", 본관/사무동/회의실이면 "비공정지역").
-5. manager(담당자): 직급 제외 이름만.
-6. people 배열: 모든 방문객을 순서대로 포함. phone_f는 가운데 4자리, phone_b는 끝 4자리, birth는 8자리 숫자 그대로 기재.
+4. dest1(행선지): 반드시 ["공정지역","비공정지역"] 중 1개 선택 (빈 값 금지! PTA/1~3공장/현장/설비/펌프/변전실이면 "공정지역", 본관/사무동/공무동/회의실/정비동/일반 협의·면접이면 "비공정지역").
+5. dest2(행선지상세): 원문에 언급된 구체적 장소(예: "공무동 회의실", "NO1 PTA", "3공장 현장", "본관"). 장소 언급이 없으면 비공정지역은 "공무동", 공정지역은 "공정 현장"으로 기재.
+6. reason(방문 사유): 원문에서 방문 목적/사유를 간결한 1줄로 요약 (예: "구매담당자 변경 소개 및 업무 협의", "펌프 진동 현장 점검"). 언급이 없으면 person_type에 맞춰 "업무 협의", "현장 점검" 등으로 기재.
+7. manager(담당자): 직급 제외 이름만.
+8. people 배열: 모든 방문객을 순서대로 포함. phone_f는 가운데 4자리, phone_b는 끝 4자리, birth는 8자리 숫자 그대로 기재.
 
 [입력 원문]
 ${maskedText}
 
 [출력 JSON]
-{"company":"","s_date":"${todayStr}","person_type":"업무협의","dest1":"","dest2":"","reason":"","manager":"","people":[{"name":"","company":"","birth":"19000101","phone_f":"0000","phone_b":"0001"}]}`;
+{"company":"","s_date":"${todayStr}","person_type":"업무협의","dest1":"비공정지역","dest2":"공무동","reason":"업무 협의","manager":"","people":[{"name":"","company":"","birth":"19000101","phone_f":"0000","phone_b":"0001"}]}`;
 
             try {
                 const resp = await fetch(PROXY_URL, {
@@ -831,6 +866,10 @@ ${maskedText}
                 // 누락된 항목은 로컬 파서 결과로 안전 보완
                 if (!parsed.company && localParsed.company) parsed.company = localParsed.company;
                 if (!parsed.s_date && localParsed.s_date) parsed.s_date = localParsed.s_date;
+                if (!parsed.person_type && localParsed.person_type) parsed.person_type = localParsed.person_type;
+                if (!parsed.dest1 && localParsed.dest1) parsed.dest1 = localParsed.dest1;
+                if (!parsed.dest2 && localParsed.dest2) parsed.dest2 = localParsed.dest2;
+                if (!parsed.reason && localParsed.reason) parsed.reason = localParsed.reason;
                 if (!parsed.manager && localParsed.manager) parsed.manager = localParsed.manager;
                 if ((!parsed.people || parsed.people.length === 0) && localParsed.people.length > 0) {
                     parsed.people = localParsed.people;
