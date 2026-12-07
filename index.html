@@ -558,6 +558,28 @@
             }
 
             for (const line of lines) {
+                // 0) 엑셀 행 복사 포맷 (내방객 \t 출입일 \t 업체명 \t 성함 \t 생년월일 \t 폰중 \t 폰뒤 \t 인원구분 \t 행선지1 \t 행선지상세 \t 방문사유 ...)
+                const excelCols = line.split(/\t+|\s{2,}/).map(s => s.trim()).filter(Boolean);
+                if (excelCols.length >= 7 && excelCols[0] === '내방객' && _normDate(excelCols[1]) && /^\d{4}$/.test(excelCols[5]) && /^\d{4}$/.test(excelCols[6])) {
+                    flushPerson();
+                    if (!res.s_date) res.s_date = _normDate(excelCols[1]);
+                    if (!res.company) res.company = excelCols[2];
+                    res.people.push({
+                        name: excelCols[3],
+                        company: excelCols[2],
+                        birth: _normBirth(excelCols[4]) || excelCols[4].replace(/\D/g, '').slice(0, 8),
+                        phone_f: excelCols[5],
+                        phone_b: excelCols[6]
+                    });
+                    if (excelCols[7] && ['업무협의', '현장점검', '진단/조사', '면접'].includes(excelCols[7])) res.person_type = excelCols[7];
+                    if (excelCols[8] && ['공정지역', '비공정지역'].includes(excelCols[8])) res.dest1 = excelCols[8];
+                    if (excelCols[9] && excelCols[9] !== '-') res.dest2 = excelCols[9];
+                    if (excelCols[10] && excelCols[10] !== '-') res.reason = excelCols[10];
+                    if (excelCols[13] && /^[가-힣]{2,4}$/.test(excelCols[13])) res.manager = excelCols[13];
+                    else if (excelCols[14] && /^[가-힣]{2,4}$/.test(excelCols[14])) res.manager = excelCols[14];
+                    continue;
+                }
+
                 // 1) 한 줄에 전화번호(010...)가 들어있으면 인원 라인!
                 const ph = _normPhone(line);
                 if (ph && !/^(?:연락처|전화|휴대폰|핸드폰|HP)\s*[:：]/i.test(line)) {
@@ -613,11 +635,13 @@
             }
             flushPerson();
 
-            // 인원구분·행선지·행선지상세·방문사유 자동 추론
-            if (/현장|점검|확인/.test(raw)) res.person_type = '현장점검';
-            else if (/진단|조사|측정|진동/.test(raw)) res.person_type = '진단/조사';
-            else if (/면접/.test(raw)) res.person_type = '면접';
-            else res.person_type = '업무협의';
+            // 인원구분·행선지·행선지상세·방문사유 자동 추론 (이미 엑셀 행에서 추출된 값은 유지)
+            if (!res.person_type) {
+                if (/현장|점검|확인/.test(raw)) res.person_type = '현장점검';
+                else if (/진단|조사|측정|진동/.test(raw)) res.person_type = '진단/조사';
+                else if (/면접/.test(raw)) res.person_type = '면접';
+                else res.person_type = '업무협의';
+            }
 
             // 라벨이 없어도 본문에 장소 키워드가 있으면 행선지상세 자동 추출
             if (!res.dest2) {
@@ -627,10 +651,11 @@
 
             const locText = `${res.dest2} ${res.reason} ${raw}`;
             if (!res.dest1) {
-                if (/공정지역|PTA|1\s*공장|2\s*공장|3\s*공장|현장|블로워|펌프|컴프|압축기|탱크|배관|변전실|계기실|분석실/i.test(locText)) {
-                    res.dest1 = '공정지역';
-                } else if (/비공정지역|공무동|본관|사무동|회의실|관리동|정비동|접견실|식당|면접/i.test(locText)) {
+                // '비공정지역'이 '공정지역'에 매칭되지 않도록 비공정 먼저 판별
+                if (/비공정지역|공무동|본관|사무동|회의실|관리동|정비동|접견실|식당|면접/i.test(locText)) {
                     res.dest1 = '비공정지역';
+                } else if (/(?<!비)공정지역|PTA|1\s*공장|2\s*공장|3\s*공장|현장|블로워|펌프|컴프|압축기|탱크|배관|변전실|계기실|분석실/i.test(locText)) {
+                    res.dest1 = '공정지역';
                 } else {
                     res.dest1 = (res.person_type === '현장점검' || res.person_type === '진단/조사') ? '공정지역' : '비공정지역';
                 }
@@ -745,6 +770,14 @@
                     return fakeBirth;
                 });
             }).join('\n');
+
+            // 7) 엑셀 행 복사 등 "010 없이" 가명화된 생년월일(1900MMDD) 바로 뒤에 나오는 4자리+4자리 전화번호도 마스킹
+            masked = masked.replace(/(1900\d{4})(\s+)(\d{4})([ \t\-]+)(\d{4})(?!\d)/g, (_, bTok, sp1, f, sp2, b) => {
+                phoneSeq++;
+                const fakeBack = String(phoneSeq).padStart(4, '0');
+                phoneMap.set(`0000${fakeBack}`, { f, b });
+                return `${bTok}${sp1}0000${sp2}${fakeBack}`;
+            });
 
             return { masked, phoneMap, birthMap, phoneCount: phoneSeq, birthCount: birthSeq };
         }
