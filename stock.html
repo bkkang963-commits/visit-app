@@ -15,6 +15,7 @@
             --hw-bg: #F4F5F7;
             --hw-white: #FFFFFF;
             --hw-green: #16A34A;
+            --hw-red: #DC2626;
         }
         * { box-sizing: border-box; }
         body {
@@ -22,50 +23,75 @@
             background-color: var(--hw-bg);
             color: var(--hw-dark);
             margin: 0;
-            padding: 18px;
-            line-height: 1.5;
+            padding: 14px 14px 40px 14px;
+            line-height: 1.45;
         }
-        .container { max-width: 500px; margin: 0 auto; }
-        .header { text-align: center; margin-bottom: 20px; padding-top: 6px; }
-        h3 { color: var(--hw-orange); font-size: 22px; margin: 0; font-weight: 800; letter-spacing: -0.5px; }
-        .subtitle { font-size: 13px; color: var(--hw-gray); margin-top: 4px; font-weight: 600; }
+        .container { max-width: 540px; margin: 0 auto; }
+        .header { text-align: center; margin-bottom: 14px; padding-top: 4px; }
+        h3 { color: var(--hw-orange); font-size: 21px; margin: 0; font-weight: 800; letter-spacing: -0.5px; }
+        .sync-badge {
+            display: inline-block;
+            margin-top: 6px;
+            padding: 4px 10px;
+            border-radius: 14px;
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            font-size: 11px;
+            color: var(--hw-gray);
+            font-weight: 600;
+        }
+        .sync-badge.ok { color: #15803D; border-color: #BBF7D0; background: #F0FDF4; }
+        .sync-badge.err { color: #B91C1C; border-color: #FECACA; background: #FEF2F2; }
 
+        .sticky-search {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            background: var(--hw-bg);
+            padding: 6px 0 8px 0;
+        }
         .card {
             background: var(--hw-white);
             border-radius: 12px;
-            padding: 18px;
-            margin-bottom: 14px;
+            padding: 14px;
+            margin-bottom: 12px;
             box-shadow: 0 2px 8px rgba(0,0,0,0.05);
             border-left: 4px solid var(--hw-orange);
         }
         .card.neutral { border-left: 4px solid #CBD5E1; }
-        label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 8px; color: var(--hw-dark); }
-        .sub-label { font-size: 11px; color: var(--hw-gray); font-weight: 500; display: block; margin-top: 3px; }
+        label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 6px; color: var(--hw-dark); }
 
+        .search-wrap { position: relative; display: flex; align-items: center; }
         .search-input {
             width: 100%;
-            font-size: 17px;
-            padding: 12px 14px;
+            font-size: 16px;
+            padding: 11px 38px 11px 13px;
             border: 1.5px solid #CBD5E1;
             border-radius: 8px;
             outline: none;
             color: var(--hw-dark);
             background: #F8FAFC;
-            transition: border-color 0.2s, background 0.2s;
         }
-        .search-input:focus {
-            border-color: var(--hw-orange);
-            background: #FFFFFF;
+        .search-input:focus { border-color: var(--hw-orange); background: #FFFFFF; }
+        .btn-clear-x {
+            position: absolute;
+            right: 8px;
+            width: 26px;
+            height: 26px;
+            border: none;
+            border-radius: 50%;
+            background: #E2E8F0;
+            color: #475569;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+            display: none;
         }
 
-        .toggle-row {
-            display: flex;
-            gap: 8px;
-            margin-top: 12px;
-        }
+        .toggle-row { display: flex; gap: 8px; margin-top: 10px; }
         .toggle-btn {
             flex: 1;
-            padding: 10px 8px;
+            padding: 9px 6px;
             border-radius: 8px;
             border: 1.5px solid #E2E8F0;
             background: #FFFFFF;
@@ -73,28 +99,14 @@
             font-size: 13px;
             font-weight: 700;
             cursor: pointer;
-            transition: all 0.15s;
         }
-        .toggle-btn.active {
-            border-color: var(--hw-orange);
-            background: var(--hw-orange-light);
-            color: var(--hw-orange);
-        }
-        .toggle-btn.active-green {
-            border-color: var(--hw-green);
-            background: #F0FDF4;
-            color: #15803D;
-        }
+        .toggle-btn.active { border-color: var(--hw-orange); background: var(--hw-orange-light); color: var(--hw-orange); }
+        .toggle-btn.active-green { border-color: var(--hw-green); background: #F0FDF4; color: #15803D; }
 
-        .chips {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 7px;
-            margin-top: 8px;
-        }
+        .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
         .chip {
-            padding: 7px 12px;
-            border-radius: 18px;
+            padding: 6px 11px;
+            border-radius: 16px;
             border: 1px solid #E2E8F0;
             background: #F8FAFC;
             color: #334155;
@@ -103,103 +115,180 @@
             cursor: pointer;
         }
         .chip:active { background: var(--hw-orange-light); border-color: var(--hw-orange); color: var(--hw-orange); }
-        .chip.plant.selected {
-            background: #1E293B;
-            color: #FFFFFF;
-            border-color: #1E293B;
-        }
 
-        .btn-primary {
-            width: 100%;
-            padding: 16px;
-            background: var(--hw-orange);
-            color: #FFFFFF;
-            border: none;
-            border-radius: 10px;
-            font-size: 17px;
-            font-weight: 800;
-            cursor: pointer;
-            box-shadow: 0 4px 12px rgba(255, 102, 0, 0.25);
-            margin-top: 6px;
-        }
-        .btn-primary:active { background: #E65C00; transform: scale(0.99); }
-
-        .btn-secondary {
-            width: 100%;
-            padding: 13px;
-            background: #FFFFFF;
-            color: #334155;
-            border: 1.5px solid #CBD5E1;
-            border-radius: 10px;
-            font-size: 14px;
-            font-weight: 700;
-            cursor: pointer;
-            margin-top: 10px;
-            margin-bottom: 24px;
-        }
-        .btn-secondary:active { background: #F1F5F9; }
-
-        .recent-header {
+        .result-bar {
             display: flex;
             justify-content: space-between;
             align-items: center;
+            margin: 4px 2px 10px 2px;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--hw-gray);
         }
-        .btn-clear-recent {
-            background: none;
-            border: none;
-            color: #94A3B8;
+        .result-card {
+            background: #FFFFFF;
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin-bottom: 9px;
+            box-shadow: 0 1px 5px rgba(0,0,0,0.05);
+            border-left: 4px solid #CBD5E1;
+        }
+        .result-card.in-stock { border-left-color: var(--hw-green); }
+        .result-card.zero-stock { border-left-color: #EF4444; opacity: 0.88; }
+
+        .rc-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 5px;
+        }
+        .rc-code-wrap { display: flex; align-items: center; gap: 6px; }
+        .rc-code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 14px;
+            font-weight: 800;
+            color: #0F172A;
+            background: #F1F5F9;
+            padding: 2px 7px;
+            border-radius: 5px;
+        }
+        .btn-copy {
+            border: 1px solid #CBD5E1;
+            background: #FFFFFF;
+            color: #475569;
+            border-radius: 5px;
+            padding: 2px 7px;
             font-size: 11px;
-            font-weight: 600;
+            font-weight: 700;
             cursor: pointer;
-            padding: 0;
         }
+        .btn-copy.copied { background: #DCFCE7; border-color: #86EFAC; color: #15803D; }
+
+        .rc-qty {
+            font-size: 15px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        .rc-qty.in { color: var(--hw-green); }
+        .rc-qty.zero { color: var(--hw-red); }
+
+        .rc-name {
+            font-size: 14px;
+            font-weight: 700;
+            color: #1E293B;
+            word-break: break-word;
+            margin-bottom: 5px;
+        }
+        .rc-name mark {
+            background: #FEF08A;
+            color: #0F172A;
+            padding: 0 2px;
+            border-radius: 2px;
+        }
+        .rc-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 12px;
+            color: var(--hw-gray);
+            font-weight: 600;
+        }
+        .rc-loc { color: #334155; }
+        .rc-extra { color: #B45309; background: #FEF3C7; padding: 1px 6px; border-radius: 4px; font-size: 11px; }
+
+        .btn-more {
+            width: 100%;
+            padding: 12px;
+            background: #FFFFFF;
+            color: var(--hw-orange);
+            border: 1.5px solid var(--hw-orange-border);
+            border-radius: 9px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 4px;
+        }
+        .btn-send-chat {
+            width: 100%;
+            padding: 12px;
+            background: #1E293B;
+            color: #FFFFFF;
+            border: none;
+            border-radius: 9px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        .empty-box {
+            text-align: center;
+            padding: 28px 14px;
+            background: #FFFFFF;
+            border-radius: 10px;
+            color: var(--hw-gray);
+            font-size: 13px;
+        }
+        .recent-header { display: flex; justify-content: space-between; align-items: center; }
+        .btn-clear-recent { background: none; border: none; color: #94A3B8; font-size: 11px; font-weight: 600; cursor: pointer; padding: 0; }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="header">
-            <h3>한화임팩트 울산공장</h3>
-            <div class="subtitle">📦 현장 자재번호 · 재고 즉시 조회</div>
+            <h3>한화임팩트 울산공장 자재 조회</h3>
+            <div class="sync-badge" id="sync_badge">⏳ 재고 데이터 불러오는 중...</div>
         </div>
 
-        <div class="card">
-            <label for="query_input">
-                자재번호 / 품명 / 규격 입력
-                <span class="sub-label">여러 키워드를 띄어쓰기로 조합할 수 있습니다 (예: 6308 베어링, 102345, 메카니컬 씰)</span>
-            </label>
-            <input type="text" id="query_input" class="search-input" placeholder="예: 102345 또는 베어링 6308" autocomplete="off" autofocus>
-
-            <div class="toggle-row">
-                <button type="button" id="btn_mode_all" class="toggle-btn active" onclick="setStockMode(false)">📋 전체 품목 조회</button>
-                <button type="button" id="btn_mode_in" class="toggle-btn" onclick="setStockMode(true)">🟢 재고 있음만</button>
+        <div class="sticky-search">
+            <div class="card" style="margin-bottom: 0;">
+                <div class="search-wrap">
+                    <input type="text" id="query_input" class="search-input" placeholder="자재번호, 품명, 규격 입력 (예: 210196, mag, 6308)" autocomplete="off" autofocus>
+                    <button type="button" id="btn_clear_x" class="btn-clear-x" onclick="clearQuery()">✕</button>
+                </div>
+                <div class="toggle-row">
+                    <button type="button" id="btn_mode_all" class="toggle-btn active" onclick="setStockMode(false)">📋 전체 품목</button>
+                    <button type="button" id="btn_mode_in" class="toggle-btn" onclick="setStockMode(true)">🟢 재고 있음만</button>
+                </div>
             </div>
         </div>
 
-        <div class="card neutral">
-            <label>자주 찾는 품목 빠른 입력</label>
-            <div class="chips">
-                <button type="button" class="chip" onclick="appendKeyword('베어링')">베어링</button>
-                <button type="button" class="chip" onclick="appendKeyword('BEARING')">BEARING</button>
-                <button type="button" class="chip" onclick="appendKeyword('씰')">메카니컬 씰</button>
-                <button type="button" class="chip" onclick="appendKeyword('밸브')">밸브</button>
-                <button type="button" class="chip" onclick="appendKeyword('센서')">센서</button>
-                <button type="button" class="chip" onclick="appendKeyword('트랜스미터')">트랜스미터</button>
-                <button type="button" class="chip" onclick="appendKeyword('필터')">필터</button>
-                <button type="button" class="chip" onclick="appendKeyword('개스킷')">개스킷</button>
-                <button type="button" class="chip" onclick="appendKeyword('오링')">O-RING</button>
+        <!-- 초기 화면: 빠른 키워드 & 최근 검색 -->
+        <div id="helper_panels">
+            <div class="card neutral" style="margin-top: 6px;">
+                <label>자주 찾는 품목 빠른 검색</label>
+                <div class="chips">
+                    <button type="button" class="chip" onclick="quickSearch('BEARING')">BEARING</button>
+                    <button type="button" class="chip" onclick="quickSearch('MAGNETIC')">MAGNETIC</button>
+                    <button type="button" class="chip" onclick="quickSearch('SEAL')">SEAL</button>
+                    <button type="button" class="chip" onclick="quickSearch('VALVE')">VALVE</button>
+                    <button type="button" class="chip" onclick="quickSearch('SENSOR')">SENSOR</button>
+                    <button type="button" class="chip" onclick="quickSearch('TRANSMITTER')">TRANSMITTER</button>
+                    <button type="button" class="chip" onclick="quickSearch('FILTER')">FILTER</button>
+                    <button type="button" class="chip" onclick="quickSearch('GASKET')">GASKET</button>
+                    <button type="button" class="chip" onclick="quickSearch('O-RING')">O-RING</button>
+                </div>
+            </div>
+
+            <div class="card neutral" id="recent_card" style="display:none;">
+                <div class="recent-header">
+                    <label style="margin-bottom:0;">🕘 최근 조회한 자재</label>
+                    <button type="button" class="btn-clear-recent" onclick="clearRecent()">기록 지우기</button>
+                </div>
+                <div class="chips" id="recent_chips" style="margin-top: 8px;"></div>
             </div>
         </div>
 
-        <div class="card neutral" id="recent_card" style="display:none;">
-            <div class="recent-header">
-                <label style="margin-bottom:0;">🕘 최근 조회한 자재</label>
-                <button type="button" class="btn-clear-recent" onclick="clearRecent()">기록 지우기</button>
+        <!-- 실시간 검색 결과 영역 -->
+        <div id="results_wrap" style="display:none; margin-top: 4px;">
+            <div class="result-bar">
+                <span id="result_count_text">검색 결과 0건</span>
+                <span id="result_instock_text"></span>
             </div>
-            <div class="chips" id="recent_chips" style="margin-top: 10px;"></div>
+            <div id="results_list"></div>
+            <button type="button" id="btn_more" class="btn-more" style="display:none;" onclick="showMore()">+ 30건 더 보기</button>
+            <button type="button" id="btn_send_chat" class="btn-send-chat" onclick="sendCurrentToChat()">💬 이 검색 결과 텔레그램 채팅방에도 남기기</button>
         </div>
-
-        <button type="button" class="btn-primary" id="submit_btn" onclick="submitStockQuery()">🔍 자재 재고 조회하기</button>
-        <button type="button" class="btn-secondary" onclick="submitStockStatus()">📊 현재 재고 DB 동기화 현황 보기</button>
     </div>
 
     <script>
@@ -210,51 +299,251 @@
         }
 
         const RECENT_KEY = 'hw_stock_recent_v1';
+        let ALL_ITEMS = [];   // [code, name, qty, unit, loc, qual?, blk?, _searchLower]
+        let SYNCED_AT = '';
         let onlyInStock = false;
+        let lastMatched = [];
+        let shownCount = 30;
+        let searchTimer = null;
+
+        function escapeHtml(s) {
+            return String(s || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function highlightText(text, tokens) {
+            let safe = escapeHtml(text);
+            tokens.forEach(tok => {
+                if (!tok || tok.length < 2) return;
+                const esc = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                safe = safe.replace(new RegExp(`(${esc})`, 'gi'), '<mark>$1</mark>');
+            });
+            return safe;
+        }
+
+        function fmtQty(n) {
+            const num = Number(n || 0);
+            if (Math.abs(num - Math.round(num)) < 1e-6) return Math.round(num).toLocaleString('ko-KR');
+            return num.toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+        }
+
+        async function loadStockData() {
+            const badge = document.getElementById('sync_badge');
+            try {
+                const res = await fetch(`./stock_data.json?t=${Date.now()}`, { cache: 'no-store' });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                SYNCED_AT = data.synced_at || '-';
+                const rawItems = Array.isArray(data.items) ? data.items : [];
+                ALL_ITEMS = rawItems.map(r => {
+                    const code = String(r[0] || '');
+                    const name = String(r[1] || '');
+                    const qty = Number(r[2] || 0);
+                    const unit = String(r[3] || 'EA');
+                    const loc = String(r[4] || '');
+                    const qual = Number(r[5] || 0);
+                    const blk = Number(r[6] || 0);
+                    return {
+                        code, name, qty, unit, loc, qual, blk,
+                        hay: `${code} ${name} ${loc}`.toLowerCase(),
+                        codeLow: code.toLowerCase()
+                    };
+                });
+                const inCnt = data.in_stock_rows || ALL_ITEMS.filter(x => x.qty > 0).length;
+                badge.className = 'sync-badge ok';
+                badge.textContent = `🟢 ${ALL_ITEMS.length.toLocaleString()}품목 (재고 ${inCnt.toLocaleString()}건) | 기준 ${SYNCED_AT}`;
+
+                const q = document.getElementById('query_input').value.trim();
+                if (q) runSearch();
+            } catch (err) {
+                badge.className = 'sync-badge err';
+                badge.textContent = '⚠ 재고 데이터 로드 실패 (채팅방에서 "재고 검색어"로 조회 가능)';
+            }
+        }
 
         function setStockMode(inStockOnly) {
             onlyInStock = !!inStockOnly;
-            const bAll = document.getElementById('btn_mode_all');
-            const bIn = document.getElementById('btn_mode_in');
-            bAll.className = 'toggle-btn' + (!onlyInStock ? ' active' : '');
-            bIn.className = 'toggle-btn' + (onlyInStock ? ' active-green' : '');
+            document.getElementById('btn_mode_all').className = 'toggle-btn' + (!onlyInStock ? ' active' : '');
+            document.getElementById('btn_mode_in').className = 'toggle-btn' + (onlyInStock ? ' active-green' : '');
+            if (document.getElementById('query_input').value.trim()) runSearch();
         }
 
-        function appendKeyword(kw) {
+        function clearQuery() {
             const inp = document.getElementById('query_input');
-            const cur = inp.value.trim();
-            if (!cur) {
-                inp.value = kw;
-            } else if (!cur.toLowerCase().includes(kw.toLowerCase())) {
-                inp.value = cur + ' ' + kw;
-            }
+            inp.value = '';
+            document.getElementById('btn_clear_x').style.display = 'none';
+            document.getElementById('results_wrap').style.display = 'none';
+            document.getElementById('helper_panels').style.display = 'block';
             inp.focus();
+        }
+
+        function quickSearch(kw) {
+            const inp = document.getElementById('query_input');
+            inp.value = kw;
+            document.getElementById('btn_clear_x').style.display = 'block';
+            saveRecent(kw);
+            runSearch();
+        }
+
+        function runSearch() {
+            const rawQ = document.getElementById('query_input').value.trim();
+            document.getElementById('btn_clear_x').style.display = rawQ ? 'block' : 'none';
+
+            if (!rawQ) {
+                document.getElementById('results_wrap').style.display = 'none';
+                document.getElementById('helper_panels').style.display = 'block';
+                return;
+            }
+
+            document.getElementById('helper_panels').style.display = 'none';
+            document.getElementById('results_wrap').style.display = 'block';
+
+            const tokens = rawQ.toLowerCase().split(/\s+/).filter(Boolean);
+            const exactCode = tokens.length === 1 ? tokens[0] : '';
+            const matched = [];
+            let inStockCnt = 0;
+
+            for (let i = 0; i < ALL_ITEMS.length; i++) {
+                const it = ALL_ITEMS[i];
+                if (onlyInStock && it.qty <= 0) continue;
+                let ok = true;
+                for (let t = 0; t < tokens.length; t++) {
+                    if (it.hay.indexOf(tokens[t]) === -1) {
+                        ok = false;
+                        break;
+                    }
+                }
+                if (ok) {
+                    matched.push(it);
+                    if (it.qty > 0) inStockCnt++;
+                }
+            }
+
+            if (exactCode) {
+                matched.sort((a, b) => {
+                    const ea = a.codeLow === exactCode ? 0 : 1;
+                    const eb = b.codeLow === exactCode ? 0 : 1;
+                    if (ea !== eb) return ea - eb;
+                    const ia = a.qty > 0 ? 0 : 1;
+                    const ib = b.qty > 0 ? 0 : 1;
+                    if (ia !== ib) return ia - ib;
+                    return b.qty - a.qty;
+                });
+            }
+
+            lastMatched = matched;
+            shownCount = 30;
+            document.getElementById('result_count_text').textContent = `검색 결과 ${matched.length.toLocaleString()}건`;
+            document.getElementById('result_instock_text').textContent = `🟢 재고있음 ${inStockCnt.toLocaleString()}건`;
+            renderResults(tokens);
+        }
+
+        function renderResults(tokens) {
+            const listEl = document.getElementById('results_list');
+            const moreBtn = document.getElementById('btn_more');
+
+            if (lastMatched.length === 0) {
+                listEl.innerHTML = `<div class="empty-box">📦 일치하는 자재가 없습니다.<br><span style="font-size:11px;">키워드를 짧게 입력하거나 '전체 품목'으로 확인해보세요.</span></div>`;
+                moreBtn.style.display = 'none';
+                return;
+            }
+
+            const slice = lastMatched.slice(0, shownCount);
+            const htmlParts = slice.map((it, idx) => {
+                const isIn = it.qty > 0;
+                const badge = isIn ? '🟢' : '🔴';
+                let extraHtml = '';
+                if (it.qual > 0) extraHtml += `<span class="rc-extra">품질 ${fmtQty(it.qual)}</span>`;
+                if (it.blk > 0) extraHtml += `<span class="rc-extra">보류 ${fmtQty(it.blk)}</span>`;
+                return `
+                    <div class="result-card ${isIn ? 'in-stock' : 'zero-stock'}">
+                        <div class="rc-top">
+                            <div class="rc-code-wrap">
+                                <span>${badge}</span>
+                                <span class="rc-code">${escapeHtml(it.code)}</span>
+                                <button type="button" class="btn-copy" onclick="copyCode(this, '${escapeHtml(it.code)}')">복사</button>
+                            </div>
+                            <div class="rc-qty ${isIn ? 'in' : 'zero'}">${fmtQty(it.qty)} ${escapeHtml(it.unit)}</div>
+                        </div>
+                        <div class="rc-name">${highlightText(it.name, tokens)}</div>
+                        <div class="rc-meta">
+                            <span class="rc-loc">📍 ${escapeHtml(it.loc || '-')}</span>
+                            ${extraHtml}
+                        </div>
+                    </div>
+                `;
+            });
+            listEl.innerHTML = htmlParts.join('');
+
+            if (lastMatched.length > shownCount) {
+                const rem = lastMatched.length - shownCount;
+                moreBtn.textContent = `+ 더 보기 (남은 ${rem.toLocaleString()}건)`;
+                moreBtn.style.display = 'block';
+            } else {
+                moreBtn.style.display = 'none';
+            }
+        }
+
+        function showMore() {
+            shownCount += 30;
+            const tokens = document.getElementById('query_input').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+            renderResults(tokens);
+        }
+
+        function copyCode(btn, code) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).catch(() => {});
+            } else {
+                const ta = document.createElement('textarea');
+                ta.value = code;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            }
+            btn.textContent = '복사됨';
+            btn.classList.add('copied');
+            setTimeout(() => {
+                btn.textContent = '복사';
+                btn.classList.remove('copied');
+            }, 1200);
+        }
+
+        function sendCurrentToChat() {
+            const rawQ = document.getElementById('query_input').value.trim();
+            if (!rawQ) return;
+            saveRecent(rawQ);
+            const payload = { type: '자재재고조회', query: rawQ, only_in_stock: onlyInStock };
+            if (tg) {
+                tg.sendData(JSON.stringify(payload));
+            } else {
+                alert('텔레그램 환경이 아닙니다.\n' + JSON.stringify(payload));
+            }
         }
 
         function loadRecent() {
             try {
-                const raw = localStorage.getItem(RECENT_KEY);
-                const arr = raw ? JSON.parse(raw) : [];
+                const arr = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
                 return Array.isArray(arr) ? arr : [];
             } catch (e) { return []; }
         }
-
         function saveRecent(q) {
+            if (!q || q.length < 2) return;
             try {
                 let arr = loadRecent().filter(x => x !== q);
                 arr.unshift(q);
                 localStorage.setItem(RECENT_KEY, JSON.stringify(arr.slice(0, 6)));
+                renderRecent();
             } catch (e) {}
         }
-
         function renderRecent() {
             const arr = loadRecent();
             const card = document.getElementById('recent_card');
             const box = document.getElementById('recent_chips');
-            if (!arr.length) {
-                card.style.display = 'none';
-                return;
-            }
+            if (!arr.length) { card.style.display = 'none'; return; }
             card.style.display = 'block';
             box.innerHTML = '';
             arr.forEach(q => {
@@ -262,55 +551,34 @@
                 b.type = 'button';
                 b.className = 'chip';
                 b.textContent = q;
-                b.onclick = () => {
-                    document.getElementById('query_input').value = q;
-                    submitStockQuery();
-                };
+                b.onclick = () => quickSearch(q);
                 box.appendChild(b);
             });
         }
-
         function clearRecent() {
             try { localStorage.removeItem(RECENT_KEY); } catch (e) {}
             renderRecent();
         }
 
-        function sendPayload(payload) {
-            if (tg) {
-                tg.sendData(JSON.stringify(payload));
-            } else {
-                console.log('전송 데이터:', payload);
-                alert('텔레그램 환경이 아닙니다. 전송 데이터:\n' + JSON.stringify(payload, null, 2));
-            }
-        }
-
-        function submitStockQuery() {
-            const rawQ = document.getElementById('query_input').value.trim();
-            if (!rawQ) {
-                alert('자재번호, 품명 또는 규격을 입력해주세요.');
-                document.getElementById('query_input').focus();
-                return;
-            }
-            saveRecent(rawQ);
-            sendPayload({
-                type: '자재재고조회',
-                query: rawQ,
-                only_in_stock: onlyInStock
-            });
-        }
-
-        function submitStockStatus() {
-            sendPayload({ type: '자재재고현황' });
-        }
-
+        document.getElementById('query_input').addEventListener('input', () => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => {
+                const q = document.getElementById('query_input').value.trim();
+                runSearch();
+            }, 120);
+        });
         document.getElementById('query_input').addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
                 e.preventDefault();
-                submitStockQuery();
+                const q = document.getElementById('query_input').value.trim();
+                if (q) saveRecent(q);
+                runSearch();
+                document.getElementById('query_input').blur();
             }
         });
 
         renderRecent();
+        loadStockData();
     </script>
 </body>
 </html>
