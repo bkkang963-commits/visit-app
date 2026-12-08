@@ -252,12 +252,6 @@
             <input type="text" id="company" placeholder="예: 한화건설">
         </div>
 
-        <div class="form-group alias-hidden" id="alias_dest_group">
-            <label>방문/공정 지역 <span class="sub-label">별칭 출입신청 시 공정지역 및 세부위치 (선택)</span></label>
-            <input type="text" id="alias_destination" value="공정지역" placeholder="예: 공정지역">
-            <input type="text" id="alias_destination_detail" placeholder="세부위치 (예: 2공장 PA-301)" style="margin-top: 8px;">
-        </div>
-
         <div class="form-group">
             <label>공사(작업)명</label>
             <input type="text" id="reason" placeholder="예: 정기 보수공사 배관 정비">
@@ -929,9 +923,14 @@ ${maskedText}
                 : `✅ 로컬 자동 채우기 완료! (작업자 ${people.length}명 · 기기 내 안전 처리)`;
         }
 
-        // 울산공장 통합봇(?bot=ulsan) 전용 별칭 프리셋 분기
+        // 울산공장 통합봇(?bot=ulsan) + 관리자 본인(988557128) 전용 별칭 프리셋 분기
+        const ADMIN_TG_USER_ID = '988557128';
         const _urlParams = new URLSearchParams(window.location.search);
-        const IS_ULSAN_BOT = (_urlParams.get('bot') || '').toLowerCase() === 'ulsan';
+        const _tgUserId = String(tg?.initDataUnsafe?.user?.id || '');
+        const IS_ULSAN_BOT = (
+            (_urlParams.get('bot') || '').toLowerCase() === 'ulsan'
+            && (_tgUserId === ADMIN_TG_USER_ID)
+        );
         const _selectedAliases = new Set();
 
         function _getActiveAliases() {
@@ -951,13 +950,11 @@ ${maskedText}
             const isAliasMode = IS_ULSAN_BOT && active.length > 0;
             const manualSec = document.getElementById('manual_workers_section');
             const companyGrp = document.getElementById('company_group');
-            const destGrp = document.getElementById('alias_dest_group');
             const pasteWrap = document.getElementById('paste_box_wrap');
             const noteEl = document.getElementById('alias_status_note');
 
             if (manualSec) manualSec.classList.toggle('alias-hidden', isAliasMode);
             if (companyGrp) companyGrp.classList.toggle('alias-hidden', isAliasMode);
-            if (destGrp) destGrp.classList.toggle('alias-hidden', !isAliasMode);
             if (pasteWrap) pasteWrap.classList.toggle('alias-hidden', isAliasMode);
 
             if (noteEl) {
@@ -1010,8 +1007,6 @@ ${maskedText}
                 setDateInputValue(eDateInput, e_date);
                 if (!manager) { alert("담당자(접견자) 성함을 입력해주세요."); return; }
 
-                const dest = (document.getElementById('alias_destination')?.value || '공정지역').trim() || '공정지역';
-                const destDetail = (document.getElementById('alias_destination_detail')?.value || '').trim();
                 const aliasPayload = {
                     type: "별칭공사출입",
                     aliases: activeAliases,
@@ -1020,8 +1015,8 @@ ${maskedText}
                     work_name: reason,
                     start_date: s_date,
                     end_date: e_date,
-                    destination: dest,
-                    destination_detail: destDetail,
+                    destination: "공정지역",
+                    destination_detail: "",
                     host: manager,
                     approver1: approver,
                     approver2: "",

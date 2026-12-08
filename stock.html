@@ -176,15 +176,7 @@
         </div>
 
         <div class="card neutral">
-            <label>공장/창고 필터 <span class="sub-label">선택 시 검색어에 자동 포함됩니다 (선택사항)</span></label>
-            <div class="chips" id="plant_chips">
-                <button type="button" class="chip plant selected" data-plant="">전체</button>
-                <button type="button" class="chip plant" data-plant="1공장">1공장</button>
-                <button type="button" class="chip plant" data-plant="2공장">2공장</button>
-                <button type="button" class="chip plant" data-plant="3공장">3공장</button>
-            </div>
-
-            <label style="margin-top: 14px;">자주 찾는 품목 빠른 입력</label>
+            <label>자주 찾는 품목 빠른 입력</label>
             <div class="chips">
                 <button type="button" class="chip" onclick="appendKeyword('베어링')">베어링</button>
                 <button type="button" class="chip" onclick="appendKeyword('BEARING')">BEARING</button>
@@ -219,7 +211,6 @@
 
         const RECENT_KEY = 'hw_stock_recent_v1';
         let onlyInStock = false;
-        let selectedPlant = '';
 
         function setStockMode(inStockOnly) {
             onlyInStock = !!inStockOnly;
@@ -228,14 +219,6 @@
             bAll.className = 'toggle-btn' + (!onlyInStock ? ' active' : '');
             bIn.className = 'toggle-btn' + (onlyInStock ? ' active-green' : '');
         }
-
-        document.querySelectorAll('.chip.plant').forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.querySelectorAll('.chip.plant').forEach(b => b.classList.remove('selected'));
-                btn.classList.add('selected');
-                selectedPlant = btn.dataset.plant || '';
-            });
-        });
 
         function appendKeyword(kw) {
             const inp = document.getElementById('query_input');
@@ -309,12 +292,9 @@
                 return;
             }
             saveRecent(rawQ);
-            const finalQ = (selectedPlant && !rawQ.includes(selectedPlant))
-                ? `${selectedPlant} ${rawQ}`
-                : rawQ;
             sendPayload({
                 type: '자재재고조회',
-                query: finalQ,
+                query: rawQ,
                 only_in_stock: onlyInStock
             });
         }
