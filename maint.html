@@ -382,7 +382,29 @@
             return safe;
         }
 
+        async function checkAccessAllowed() {
+            const uid = String(tg?.initDataUnsafe?.user?.id || '');
+            try {
+                const res = await fetch(`./allowed_ids.json?t=${Date.now()}`, { cache: 'no-store' });
+                if (!res.ok) return true;
+                const cfg = await res.json();
+                if (cfg && cfg.enabled && Array.isArray(cfg.ids)) {
+                    if (!uid || !cfg.ids.map(String).includes(uid)) {
+                        document.body.innerHTML = `
+                            <div style="max-width:420px;margin:60px auto;background:#fff;padding:28px 20px;border-radius:14px;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,0.08);border-top:4px solid #FF6600;">
+                                <div style="font-size:36px;margin-bottom:10px;">🔒</div>
+                                <div style="font-size:18px;font-weight:800;color:#1E293B;margin-bottom:8px;">접근 권한이 필요합니다</div>
+                                <div style="font-size:13px;color:#64748B;line-height:1.6;">한화임팩트 울산공장 통합 봇에서<br>관리자에게 사용 권한을 승인받은 후 이용하실 수 있습니다.</div>
+                            </div>`;
+                        return false;
+                    }
+                }
+            } catch (e) {}
+            return true;
+        }
+
         async function loadMaintData() {
+            if (!(await checkAccessAllowed())) return;
             const badge = document.getElementById('sync_badge');
             try {
                 const res = await fetch(`./maint_data.json?t=${Date.now()}`, { cache: 'no-store' });
