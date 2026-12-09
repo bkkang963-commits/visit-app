@@ -383,7 +383,8 @@
         }
 
         async function checkAccessAllowed() {
-            const uid = String(tg?.initDataUnsafe?.user?.id || '');
+            const urlUid = new URLSearchParams(window.location.search).get('uid') || '';
+            const uid = String(tg?.initDataUnsafe?.user?.id || urlUid || '');
             try {
                 const res = await fetch(`./allowed_ids.json?t=${Date.now()}`, { cache: 'no-store' });
                 if (!res.ok) return true;

@@ -926,7 +926,7 @@ ${maskedText}
         // 울산공장 통합봇(?bot=ulsan) + 관리자 본인(988557128) 전용 별칭 프리셋 분기
         const ADMIN_TG_USER_ID = '988557128';
         const _urlParams = new URLSearchParams(window.location.search);
-        const _tgUserId = String(tg?.initDataUnsafe?.user?.id || '');
+        const _tgUserId = String(tg?.initDataUnsafe?.user?.id || _urlParams.get('uid') || '');
         const IS_ULSAN_BOT = (
             (_urlParams.get('bot') || '').toLowerCase() === 'ulsan'
             && (_tgUserId === ADMIN_TG_USER_ID)
