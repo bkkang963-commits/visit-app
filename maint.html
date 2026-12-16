@@ -426,9 +426,9 @@
                         equipLow: equip.toLowerCase()
                     };
                 });
-                const maxD = data.max_date || '-';
+                const syncedAt = String(data.synced_at || '-').slice(0, 16);
                 badge.className = 'sync-badge ok';
-                badge.textContent = `🟢 ${ALL_ITEMS.length.toLocaleString()}오더 로드 완료 | 최신 ${maxD}`;
+                badge.textContent = `🟢 ${ALL_ITEMS.length.toLocaleString()}오더 | 업데이트 ${syncedAt}`;
 
                 const q = document.getElementById('query_input').value.trim();
                 if (q) runSearch();
