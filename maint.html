@@ -412,7 +412,9 @@
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data = await res.json();
                 const rawItems = Array.isArray(data.items) ? data.items : [];
-                ALL_ITEMS = rawItems.map(r => {
+                ALL_ITEMS = rawItems
+                    .filter(r => !String(r[4] || '').includes('[일상점검]'))
+                    .map(r => {
                     const order = String(r[0] || '');
                     const dt = String(r[1] || '');
                     const cat = String(r[2] || '');
