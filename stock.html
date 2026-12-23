@@ -364,6 +364,14 @@
             return num.toLocaleString('ko-KR', { maximumFractionDigits: 2 });
         }
 
+        function requestAccessFromWebApp() {
+            if (tg && typeof tg.sendData === 'function') {
+                tg.sendData(JSON.stringify({ type: 'request_access', source: 'stock' }));
+            } else {
+                alert('텔레그램 봇 채팅창에서 /start 를 입력해 권한을 요청해 주세요.');
+            }
+        }
+
         async function checkAccessAllowed() {
             const urlUid = new URLSearchParams(window.location.search).get('uid') || '';
             const uid = String(tg?.initDataUnsafe?.user?.id || urlUid || '');
@@ -377,7 +385,8 @@
                             <div style="max-width:420px;margin:60px auto;background:#fff;padding:28px 20px;border-radius:14px;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,0.08);border-top:4px solid #FF6600;">
                                 <div style="font-size:36px;margin-bottom:10px;">🔒</div>
                                 <div style="font-size:18px;font-weight:800;color:#1E293B;margin-bottom:8px;">접근 권한이 필요합니다</div>
-                                <div style="font-size:13px;color:#64748B;line-height:1.6;">한화임팩트 울산공장 통합 봇에서<br>관리자에게 사용 권한을 승인받은 후 이용하실 수 있습니다.</div>
+                                <div style="font-size:13px;color:#64748B;line-height:1.6;margin-bottom:18px;">한화임팩트 울산공장 통합 봇에서<br>관리자에게 사용 권한을 승인받은 후 이용하실 수 있습니다.<br><span style="font-size:12px;color:#94A3B8;">(이미 승인된 경우 아래 버튼을 누르면 메뉴가 자동 갱신됩니다)</span></div>
+                                <button onclick="requestAccessFromWebApp()" style="width:100%;padding:13px 16px;border:none;border-radius:10px;background:#FF6600;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">🔐 접근 권한 요청하기</button>
                             </div>`;
                         return false;
                     }
